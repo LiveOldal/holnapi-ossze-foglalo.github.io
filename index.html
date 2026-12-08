@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="hu" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Összefoglaló" />
+  <meta name="theme-color" content="#000000" />
+  <title>Holnapi összefoglaló</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --card: #1c1c1e;
+      --card-border: rgba(255, 255, 255, 0.08);
+      --text: #ffffff;
+      --text-secondary: #8e8e93;
+      --accent: #0a84ff;
+      --green: #30d158;
+      --yellow: #ffd60a;
+      --red: #ff453a;
+      --radius: 20px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.45;
+      padding: env(safe-area-inset-top, 20px) 16px calc(env(safe-area-inset-bottom, 20px) + 24px);
+      max-width: 540px;
+      margin: 0 auto;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding: 12px 4px 18px;
+    }
+
+    .date-badge {
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      margin-bottom: 2px;
+    }
+
+    h1 {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+
+    .icon-btn:active {
+      opacity: 0.7;
+      transform: scale(0.97);
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      margin-bottom: 12px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .main-value {
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .sub-value {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    .event-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .event-item {
+      background: rgba(255, 255, 255, 0.04);
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 15px;
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .event-dot {
+      color: var(--accent);
+      font-weight: bold;
+    }
+
+    .weather-main {
+      font-size: 17px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .weather-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 14px;
+      color: #d1d1d6;
+    }
+
+    .weather-full {
+      grid-column: 1 / -1;
+      padding-top: 4px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    .weather-alert {
+      grid-column: 1 / -1;
+      background: rgba(255, 69, 58, 0.15);
+      color: #ff6961;
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-top: 4px;
+    }
+
+    .gym-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 15px;
+      margin-bottom: 14px;
+    }
+
+    .week-strip-box {
+      background: rgba(0, 0, 0, 0.35);
+      border-radius: 14px;
+      padding: 12px;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .week-strip-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .week-symbols {
+      font-size: 20px;
+      letter-spacing: 3px;
+      font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+    }
+
+    .week-days-legend {
+      display: flex;
+      justify-content: center;
+      gap: 11px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    .recommendation-pill {
+      background: rgba(10, 132, 255, 0.14);
+      border: 1px solid rgba(10, 132, 255, 0.3);
+      color: #64d2ff;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .sunday-result {
+      font-size: 16px;
+      font-weight: 600;
+      text-align: center;
+      padding: 10px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.05);
+    }
+
+    .raw-output {
+      white-space: pre-wrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #e5e5ea;
+      background: #121214;
+      padding: 14px;
+      border-radius: 14px;
+      border: 1px solid var(--card-border);
+      display: none;
+      margin-top: 12px;
+    }
+
+    .raw-output.visible {
+      display: block;
+    }
+
+    .status-banner {
+      font-size: 12px;
+      color: var(--text-secondary);
+      text-align: center;
+      margin-top: 14px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(44, 44, 46, 0.95);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+      z-index: 100;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div>
+      <div class="date-badge" id="targetDateBadge">Betöltés...</div>
+      <h1 id="pageTitle">Napi összefoglaló</h1>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="toggleRawBtn" title="Szöveges nézet">Szöveg</button>
+      <button class="icon-btn" id="copyBtn" title="Másolás vágólapra">Másolás</button>
+    </div>
+  </header>
+
+  <main id="appContainer"></main>
+
+  <pre class="raw-output" id="rawTextBox"></pre>
+  <div class="status-banner" id="sourceStatus"></div>
+  <div class="toast" id="toast">Másolva a vágólapra!</div>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. PWA MANIFEST & SERVICE WORKER DINAMIKUS REGISZTRÁCIÓ (1 FÁJLOS HOSTING)
+  // =========================================================================
+  const manifest = {
+    name: "Holnapi összefoglaló",
+    short_name: "Összefoglaló",
+    start_url: ".",
+    display: "standalone",
+    background_color: "#000000",
+    theme_color: "#000000",
+    icons: [{
+      src: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='112' fill='%231c1c1e'/><text x='256' y='325' font-size='240' text-anchor='middle'>🌙</text></svg>",
+      sizes: "512x512",
+      type: "image/svg+xml"
+    }]
+  };
+  const manifestBlob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+  const manifestLink = document.createElement("link");
+  manifestLink.rel = "manifest";
+  manifestLink.href = URL.createObjectURL(manifestBlob);
+  document.head.appendChild(manifestLink);
+
+  if ("serviceWorker" in navigator) {
+    const swCode = `
+      self.addEventListener('install', e => self.skipWaiting());
+      self.addEventListener('activate', e => e.waitUntil(clients.claim()));
+      self.addEventListener('fetch', e => {
+        e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+      });
+    `;
+    const swBlob = new Blob([swCode], { type: "application/javascript" });
+    navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+  }
+
+  // =========================================================================
+  // 2. DÁTUM LOGIKA (ÉJFÉL UTÁN PÁR ÓRÁVAL ESETÉN MAI NAP, EGYÉBKÉNT HOLNAPI)
+  // =========================================================================
+  const now = new Date();
+  const isAfterMidnight = now.getHours() < 5;
+  const targetDate = new Date(now);
+  if (!isAfterMidnight) {
+    targetDate.setDate(targetDate.getDate() + 1);
+  }
+  targetDate.setHours(0, 0, 0, 0);
+
+  const isSundayRun = isAfterMidnight
+    ? (now.getDay() === 1)
+    : (now.getDay() === 0);
+
+  const HU_DAYS = ["Vasárnap", "Hétfő", "Kedd", "Szerda", "Csütörtök", "Péntek", "Szombat"];
+  const HU_MONTHS = ["jan.", "febr.", "márc.", "ápr.", "máj.", "jún.", "júl.", "aug.", "szept.", "okt.", "nov.", "dec."];
+
+  const targetDayIndex = targetDate.getDay();
+  const targetDayName = HU_DAYS[targetDayIndex];
+
+  document.getElementById("targetDateBadge").textContent =
+    `${targetDate.getFullYear()}. ${HU_MONTHS[targetDate.getMonth()]} ${targetDate.getDate()}. • ${targetDayName}`;
+  document.getElementById("pageTitle").textContent =
+    isAfterMidnight ? "Mai összefoglaló" : "Holnapi összefoglaló";
+
+  // =========================================================================
+  // 3. URL PARAMÉTEREK BEOLVASÁSA (?data=... VAGY KÜLÖN PARAMÉTEREK + LOCALSTORAGE)
+  // =========================================================================
+  const params = new URLSearchParams(window.location.search);
+  const rawDataParam = params.get("data");
+  let loadedFromUrl = false;
+
+  let parsedInput = {
+    alarmsRaw: "",
+    eventsRaw: "",
+    gymRaw: ""
+  };
+
+  if (rawDataParam) {
+    loadedFromUrl = true;
+    localStorage.setItem("last_shortcut_data", rawDataParam);
+    parseCombinedData(rawDataParam, parsedInput);
+  } else if (params.get("alarms") || params.get("events") || params.get("gym")) {
+    loadedFromUrl = true;
+    parsedInput.alarmsRaw = params.get("alarms") || "";
+    parsedInput.eventsRaw = params.get("events") || "";
+    parsedInput.gymRaw = params.get("gym") || "";
+    localStorage.setItem("last_shortcut_params", JSON.stringify(parsedInput));
+  } else {
+    const savedData = localStorage.getItem("last_shortcut_data");
+    const savedParams = localStorage.getItem("last_shortcut_params");
+    if (savedData) {
+      parseCombinedData(savedData, parsedInput);
+    } else if (savedParams) {
+      Object.assign(parsedInput, JSON.parse(savedParams));
+    }
+  }
+
+  function parseCombinedData(raw, target) {
+    const trimmed = raw.trim();
+    if (trimmed.startsWith("{")) {
+      try {
+        const obj = JSON.parse(trimmed);
+        target.alarmsRaw = obj.alarms || obj.jelz || obj.ebresztes || "";
+        target.eventsRaw = obj.events || obj.napt || obj.naptar || "";
+        target.gymRaw = obj.gym || obj.jegyzet || "";
+        return;
+      } catch (e) {}
+    }
+
+    if (trimmed.includes("|||")) {
+      const parts = trimmed.split("|||").map(s => s.trim());
+      target.alarmsRaw = parts[0] || "";
+      target.eventsRaw = parts[1] || "";
+      target.gymRaw = parts[2] || "";
+      return;
+    }
+
+    if (trimmed.includes("---")) {
+      const alarmMatch = trimmed.match(/---ALARMS?---\s*([\s\S]*?)(?=---[A-Z]+---|$)/i);
+      const eventMatch = trimmed.match(/---EVENTS?---\s*([\s\S]*?)(?=---[A-Z]+---|$)/i);
+      const gymMatch = trimmed.match(/---GYM---\s*([\s\S]*?)(?=---[A-Z]+---|$)/i);
+      if (alarmMatch) target.alarmsRaw = alarmMatch[1].trim();
+      if (eventMatch) target.eventsRaw = eventMatch[1].trim();
+      if (gymMatch) target.gymRaw = gymMatch[1].trim();
+      return;
+    }
+
+    const aSec = trimmed.match(/1\.\s*Ébresztés:\s*([\s\S]*?)(?=\n\s*(?:Státuszjelek:|2\.\s*Naptár))/i);
+    const eSec = trimmed.match(/2\.\s*Naptáresemények:\s*([\s\S]*?)(?=\n\s*(?:Formátum:|3\.\s*Tanórák))/i);
+    const gSec = trimmed.match(/5\.\s*GYM:[\s\S]*?listáról\s*([\s\S]*?)(?=\n\s*(?:🟢|Ezek alapján|Egyéb adatok|$))/i);
+    if (aSec || eSec || gSec) {
+      if (aSec) target.alarmsRaw = aSec[1].trim();
+      if (eSec) target.eventsRaw = eSec[1].trim();
+      if (gSec) target.gymRaw = gSec[1].trim();
+    } else {
+      target.gymRaw = trimmed;
+    }
+  }
+
+  // =========================================================================
+  // 4. ÉBRESZTÉS FELDOLGOZÁSA
+  // =========================================================================
+  function processAlarm(alarmsRaw) {
+    if (!alarmsRaw) {
+      return { timeStr: "nincs", diffText: "", statusEmoji: "⚪️", active: false };
+    }
+
+    const lines = alarmsRaw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const mondayFirstIdx = (targetDayIndex + 6) % 7;
+
+    let timeVal = null;
+    let enabledVal = true;
+
+    const timeRegex = /(\d{1,2})[:.](\d{2})/;
+    const times = [];
+    const states = [];
+
+    for (const line of lines) {
+      const m = line.match(timeRegex);
+      if (m) {
+        times.push(`${m[1].padStart(2, "0")}:${m[2]}`);
+        if (/nem|false|kikapcsolva|no|0$/i.test(line)) states.push(false);
+        else if (/igen|true|bekapcsolva|yes|1$/i.test(line)) states.push(true);
+      } else if (/^(igen|nem|true|false|yes|no|1|0|bekapcsolva|kikapcsolva)$/i.test(line)) {
+        states.push(/^(igen|true|yes|1|bekapcsolva)$/i.test(line));
+      }
+    }
+
+    if (times.length >= 7) {
+      timeVal = times[mondayFirstIdx];
+      if (states.length >= 7) {
+        enabledVal = states[mondayFirstIdx];
+      }
+    } else if (times.length > 0) {
+      timeVal = times[0];
+      if (states.length > 0) enabledVal = states[0];
+    }
+
+    if (!timeVal || !enabledVal) {
+      return { timeStr: "nincs", diffText: "", statusEmoji: "⚪️", active: false };
+    }
+
+    const [hh, mm] = timeVal.split(":").map(Number);
+    const alarmDate = new Date(targetDate);
+    alarmDate.setHours(hh, mm, 0, 0);
+
+    let diffMs = alarmDate.getTime() - now.getTime();
+    if (diffMs < 0) diffMs = 0;
+
+    const totalMins = Math.floor(diffMs / 60000);
+    const diffH = Math.floor(totalMins / 60);
+    const diffM = totalMins % 60;
+
+    let statusEmoji = "🔴";
+    if (totalMins >= 8 * 60) statusEmoji = "🟢";
+    else if (totalMins >= 7 * 60) statusEmoji = "🟡";
+
+    return {
+      timeStr: timeVal,
+      diffText: `${diffH} ó ${diffM} p múlva`,
+      statusEmoji,
+      active: true
+    };
+  }
+
+  // =========================================================================
+  // 5. NAPTÁRESEMÉNYEK FELDOLGOZÁSA
+  // =========================================================================
+  function parseHuDate(str) {
+    if (!str) return null;
+    const clean = str.trim();
+    let m = clean.match(/(\d{4})[-.]\s*(\d{1,2})[-.]\s*(\d{1,2})\.?(?:[T\s]+(\d{1,2})[:.](\d{2}))?/);
+    if (m) {
+      return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] || 0), Number(m[5] || 0));
+    }
+    const monthsMap = {
+      jan: 0, feb: 1, febr: 1, már: 2, márc: 2, ápr: 3, máj: 4, jún: 5,
+      júl: 6, aug: 7, sze: 8, szept: 8, okt: 9, nov: 10, dec: 11
+    };
+    m = clean.match(/(?:(\d{4})\.?\s*)?([a-záéíóöőúüű]{3,5})\.?\s*(\d{1,2})\.?(?:\s*,?\s*(\d{1,2})[:.](\d{2}))?/i);
+    if (m) {
+      const mKey = m[2].toLowerCase().slice(0, 4);
+      const monthIdx = monthsMap[mKey] ?? monthsMap[mKey.slice(0, 3)];
+      if (monthIdx !== undefined) {
+        const yr = m[1] ? Number(m[1]) : targetDate.getFullYear();
+        return new Date(yr, monthIdx, Number(m[3]), Number(m[4] || 0), Number(m[5] || 0));
+      }
+    }
+    const native = new Date(clean);
+    return isNaN(native.getTime()) ? null : native;
+  }
+
+  function processEvents(eventsRaw) {
+    if (!eventsRaw || !eventsRaw.trim()) return [];
+    const lines = eventsRaw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+    const parsedDates = lines.map(l => parseHuDate(l));
+    let firstNonDateIdx = parsedDates.findIndex(d => d === null);
+    if (firstNonDateIdx === -1) firstNonDateIdx = lines.length;
+
+    const events = [];
+    if (firstNonDateIdx >= 2 && firstNonDateIdx % 2 === 0) {
+      const count = firstNonDateIdx / 2;
+      const starts = parsedDates.slice(0, count);
+      const ends = parsedDates.slice(count, count * 2);
+      const titles = lines.slice(count * 2);
+
+      for (let i = 0; i < count; i++) {
+        events.push({
+          start: starts[i],
+          end: ends[i] || starts[i],
+          title: titles[i] || "Névtelen esemény"
+        });
+      }
+    } else {
+      for (const line of lines) {
+        events.push({ rawLine: line });
+      }
+    }
+
+    const dayStart = new Date(targetDate);
+    dayStart.setHours(0, 0, 0, 0);
+    const dayEnd = new Date(targetDate);
+    dayEnd.setHours(23, 59, 59, 999);
+
+    const formatted = [];
+    for (const ev of events) {
+      if (ev.rawLine) {
+        formatted.push(ev.rawLine.replace(/^[•●\-]\s*/, ""));
+        continue;
+      }
+      if (!ev.start) continue;
+      const s = ev.start;
+      const e = ev.end || s;
+
+      if (e < dayStart || s > dayEnd) continue;
+
+      const sDay = new Date(s.getFullYear(), s.getMonth(), s.getDate());
+      const eDay = new Date(e.getFullYear(), e.getMonth(), e.getDate());
+      const diffDays = Math.round((eDay - sDay) / 86400000);
+
+      const pad = n => String(n).padStart(2, "0");
+      const sTime = `${pad(s.getHours())}:${pad(s.getMinutes())}`;
+      const eTime = `${pad(e.getHours())}:${pad(e.getMinutes())}`;
+
+      if (diffDays > 1 || (diffDays === 1 && eTime !== "00:00")) {
+        formatted.push(`Többnapos - ${ev.title}`);
+      } else if ((sTime === "00:00" && eTime === "00:00") || (sTime === "00:00" && eTime === "23:59")) {
+        formatted.push(`Egész nap - ${ev.title}`);
+      } else {
+        formatted.push(`${sTime} - ${eTime} ${ev.title}`);
+      }
+    }
+
+    return formatted;
+  }
+
+  // =========================================================================
+  // 6. TANÓRÁK LOGIKA
+  // =========================================================================
+  function getSchedule(dayIdx) {
+    switch (dayIdx) {
+      case 1: return { hasSchool: true, type: "Iskolai", count: "6 óra + 2 szalagavató próba" };
+      case 2: return { hasSchool: true, type: "Szakmai", count: "8" };
+      case 3: return { hasSchool: true, type: "Online", count: "7" };
+      case 4: return { hasSchool: true, type: "Iskolai", count: "6" };
+      case 5: return { hasSchool: true, type: "Szakmai", count: "7" };
+      default: return { hasSchool: false, type: "", count: "0" };
+    }
+  }
+
+  // =========================================================================
+  // 7. GYM LOGIKA & HETI NÉZET
+  // =========================================================================
+  function processGym(gymRaw) {
+    const lines = (gymRaw || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    let startIdx = 0;
+    for (let i = lines.length - 1; i >= 0; i--) {
+      if (/új\s*hét|uj\s*het/i.test(lines[i])) {
+        startIdx = i + 1;
+        break;
+      }
+    }
+    const recentLines = lines.slice(startIdx);
+
+    const effectiveToday = new Date(now);
+    if (isAfterMidnight) effectiveToday.setDate(effectiveToday.getDate() - 1);
+    const todayMonIdx = (effectiveToday.getDay() + 6) % 7;
+
+    const weekSlots = Array(7).fill(null);
+
+    const hasDates = recentLines.some(l => /\d{4}[-.]\d{1,2}[-.]\d{1,2}|hétfő|kedd|szerda|csütörtök|péntek|szombat|vasárnap/i.test(l));
+
+    if (hasDates) {
+      const mondayOfWeek = new Date(effectiveToday);
+      mondayOfWeek.setDate(effectiveToday.getDate() - todayMonIdx);
+      mondayOfWeek.setHours(0, 0, 0, 0);
+
+      for (const line of recentLines) {
+        const lower = line.toLowerCase();
+        let type = null;
+        if (lower.includes("push")) type = "push";
+        else if (lower.includes("pull")) type = "pull";
+        else if (lower.includes("leg")) type = "leg";
+        else if (lower.includes("rest")) type = "rest";
+
+        const d = parseHuDate(line);
+        if (d) {
+          const dZero = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+          const diff = Math.round((dZero - mondayOfWeek) / 86400000);
+          if (diff >= 0 && diff <= 6) {
+            weekSlots[diff] = type === "rest" ? null : type;
+          }
+        } else {
+          const dayNames = ["hétfő", "kedd", "szerda", "csütörtök", "péntek", "szombat", "vasárnap"];
+          const foundDay = dayNames.findIndex(dn => lower.includes(dn));
+          if (foundDay !== -1) {
+            weekSlots[foundDay] = type === "rest" ? null : type;
+          }
+        }
+      }
+    } else {
+      const relevant = recentLines.slice(-(todayMonIdx + 1));
+      const offset = (todayMonIdx + 1) - relevant.length;
+      relevant.forEach((line, idx) => {
+        const lower = line.toLowerCase();
+        let type = null;
+        if (lower.includes("push")) type = "push";
+        else if (lower.includes("pull")) type = "pull";
+        else if (lower.includes("leg")) type = "leg";
+        weekSlots[offset + idx] = type;
+      });
+    }
+
+    let pushDone = 0, pullDone = 0, legDone = 0;
+    let lastPushIdx = -1, lastPullIdx = -1;
+
+    for (let i = 0; i <= todayMonIdx; i++) {
+      if (weekSlots[i] === "push") { pushDone++; lastPushIdx = i; }
+      if (weekSlots[i] === "pull") { pullDone++; lastPullIdx = i; }
+      if (weekSlots[i] === "leg") { legDone++; }
+    }
+
+    const pushNeeded = Math.max(0, 2 - pushDone);
+    const pullNeeded = Math.max(0, 2 - pullDone);
+
+    const symbols = [];
+    for (let i = 0; i < 7; i++) {
+      if (i < todayMonIdx) {
+        symbols.push(weekSlots[i] ? "🟦" : "__");
+      } else if (i === todayMonIdx) {
+        symbols.push(weekSlots[i] ? "🔷" : "◻️");
+      } else if (i === todayMonIdx + 1 && !isSundayRun) {
+        symbols.push("🔜");
+      } else {
+        symbols.push("❔");
+      }
+    }
+
+    const formatReqLine = (done, req, name) => {
+      if (done === 0) return `🔴 ${req} ${name} szükséges`;
+      if (req > 0) return `🟡 ${done} ${name} kész, ${req} szükséges`;
+      return `🟢 ${done} ${name} kész`;
+    };
+    const pushLine = formatReqLine(pushDone, pushNeeded, "push day");
+    const pullLine = formatReqLine(pullDone, pullNeeded, "pull day");
+    const legLine = legDone === 0
+      ? `⚪️ 1 leg day opcionális`
+      : `🟢 ${legDone} leg day kész`;
+
+    const isWeekSuccess = (pushDone >= 2 && pullDone >= 2);
+
+    let recommendation = "Rest";
+    const totalDone = pushDone + pullDone + legDone;
+    const remainingDaysInWeek = 6 - todayMonIdx;
+    const mandatoryRemaining = pushNeeded + pullNeeded;
+
+    const todayWorkout = weekSlots[todayMonIdx];
+    const yesterdayWorkout = todayMonIdx > 0 ? weekSlots[todayMonIdx - 1] : null;
+    const twoConsecutiveWorkouts = Boolean(todayWorkout && yesterdayWorkout);
+
+    if (totalDone >= 5 && pushNeeded === 0 && pullNeeded === 0) {
+      recommendation = "Rest";
+    } else if (twoConsecutiveWorkouts && remainingDaysInWeek > mandatoryRemaining) {
+      recommendation = "Rest";
+    } else {
+      const candidates = [];
+      if (pushNeeded > 0 && todayWorkout !== "push") {
+        candidates.push({ type: "Push", lastIdx: lastPushIdx });
+      }
+      if (pullNeeded > 0 && todayWorkout !== "pull") {
+        candidates.push({ type: "Pull", lastIdx: lastPullIdx });
+      }
+
+      if (candidates.length > 0) {
+        candidates.sort((a, b) => a.lastIdx - b.lastIdx);
+        recommendation = candidates[0].type;
+      } else if (legDone === 0 && todayWorkout !== "leg" && !twoConsecutiveWorkouts) {
+        recommendation = "Leg";
+      } else {
+        recommendation = "Rest";
+      }
+    }
+
+    return {
+      pushLine,
+      pullLine,
+      legLine,
+      weekView: symbols.join(""),
+      recommendation,
+      isWeekSuccess
+    };
+  }
+
+  // =========================================================================
+  // 8. AUTOMATIKUS HELYMEGHATÁROZÁS + IDŐJÁRÁS (OPEN-METEO)
+  // =========================================================================
+  function getCurrentLocation() {
+    const savedLoc = JSON.parse(localStorage.getItem("last_known_location") || "null");
+    const fallback = savedLoc || { lat: 47.4979, lon: 19.0402, isFallback: true };
+
+    if (!("geolocation" in navigator)) {
+      return Promise.resolve(fallback);
+    }
+
+    return new Promise(resolve => {
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          const loc = {
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude,
+            accuracy: Math.round(pos.coords.accuracy),
+            isFallback: false
+          };
+          localStorage.setItem("last_known_location", JSON.stringify({ lat: loc.lat, lon: loc.lon }));
+          resolve(loc);
+        },
+        () => {
+          resolve(fallback);
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 6000,
+          maximumAge: 0 // Mindig friss helyadatot kérjen le megnyitáskor
+        }
+      );
+    });
+  }
+
+  async function fetchWeather(loc) {
+    const latitude = loc.lat;
+    const longitude = loc.lon;
+
+    const yyyy = targetDate.getFullYear();
+    const mm = String(targetDate.getMonth() + 1).padStart(2, "0");
+    const dd = String(targetDate.getDate()).padStart(2, "0");
+    const dateStr = `${yyyy}-${mm}-${dd}`;
+
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&hourly=temperature_2m,precipitation,snowfall,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_sum,snowfall_sum&timezone=auto&start_date=${dateStr}&end_date=${dateStr}`;
+
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Weather API error");
+      const data = await res.json();
+
+      const hourlyTimes = data.hourly.time;
+      const hourlyTemps = data.hourly.temperature_2m;
+      const hourlyPrecip = data.hourly.precipitation;
+      const hourlySnow = data.hourly.snowfall;
+
+      let maxTemp = -999, maxTime = "12:00";
+      let minTemp = 999, minTime = "04:00";
+      let precipHours = [];
+      let snowHours = [];
+
+      for (let i = 0; i < hourlyTimes.length; i++) {
+        const t = hourlyTemps[i];
+        const hhmm = hourlyTimes[i].split("T")[1];
+        if (t > maxTemp) { maxTemp = t; maxTime = hhmm; }
+        if (t < minTemp) { minTemp = t; minTime = hhmm; }
+        if (hourlySnow[i] > 0) snowHours.push(hhmm);
+        else if (hourlyPrecip[i] > 0) precipHours.push(hhmm);
+      }
+
+      const sunrise = data.daily.sunrise[0].split("T")[1];
+      const sunset = data.daily.sunset[0].split("T")[1];
+      const code = data.daily.weather_code[0];
+      const precipSum = Math.round(data.daily.precipitation_sum[0] || 0);
+      const snowSum = Math.round(data.daily.snowfall_sum[0] || 0);
+
+      let headline = "☀️ Napos idő a nap jelentős részében";
+      let warning = "";
+
+      if (snowSum > 0 || (code >= 71 && code <= 77) || code === 85 || code === 86) {
+        const range = snowHours.length ? `${snowHours[0]} - ${snowHours[snowHours.length - 1]}` : "nap közben";
+        headline = `❄️ Havazás ${range} (${Math.max(1, snowSum)} cm)`;
+      } else if (precipSum > 0 || (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95) {
+        const range = precipHours.length ? `${precipHours[0]} - ${precipHours[precipHours.length - 1]}` : "nap közben";
+        headline = `🌧️ Eső ${range} (${Math.max(1, precipSum)} mm)`;
+      } else if (code >= 1 && code <= 3 || code === 45 || code === 48) {
+        headline = "🌥️ Felhős idő a nap jelentős részében";
+      }
+
+      if (code >= 95 || Math.round(maxTemp) >= 35 || Math.round(minTemp) <= -10) {
+        warning = "⚠️ Figyelmeztetés szélsőséges időjárásra";
+      }
+
+      return {
+        headline,
+        maxTemp: Math.round(maxTemp),
+        maxTime,
+        minTemp: Math.round(minTemp),
+        minTime,
+        sunrise,
+        sunset,
+        warning,
+        locLabel: loc.isFallback
+          ? `Tartalék pozíció (${Number(latitude).toFixed(2)}, ${Number(longitude).toFixed(2)})`
+          : `Jelenlegi GPS (${Number(latitude).toFixed(2)}, ${Number(longitude).toFixed(2)})`
+      };
+    } catch (err) {
+      return {
+        headline: "🌥️ Időjárás adat nem elérhető (offline)",
+        maxTemp: "-",
+        maxTime: "--:--",
+        minTemp: "-",
+        minTime: "--:--",
+        sunrise: "--:--",
+        sunset: "--:--",
+        warning: "",
+        locLabel: "Helyszín nem elérhető"
+      };
+    }
+  }
+
+  // =========================================================================
+  // 9. RENDERELÉS ÉS SZÖVEGES KIMENET ÖSSZEÁLLÍTÁSA
+  // =========================================================================
+  async function renderApp() {
+    const alarm = processAlarm(parsedInput.alarmsRaw);
+    const events = processEvents(parsedInput.eventsRaw);
+    const schedule = getSchedule(targetDayIndex);
+    const gym = processGym(parsedInput.gymRaw);
+    const loc = await getCurrentLocation();
+    const weather = await fetchWeather(loc);
+
+    const alarmLine = alarm.active
+      ? `⏰ Ébresztés: ${alarm.timeStr} - ${alarm.diffText} ${alarm.statusEmoji}`
+      : `⏰ Ébresztés: nincs`;
+
+    let eventBlock = "";
+    if (events.length === 0) {
+      eventBlock = `📆 Nincsenek események`;
+    } else {
+      eventBlock = `📆 Események: Holnap ${events.length} eseményed lesz:\n\n` +
+        events.map(e => `● ${e}`).join("\n");
+    }
+
+    const schoolLine = schedule.hasSchool
+      ? `📚 Órák: Holnap ${schedule.type} napod és ${schedule.count} órád lesz`
+      : `📚 Órák: Holnap nincsenek tanórák`;
+
+    let weatherBlock = `🌡️ Időjárás:\n${weather.headline}\n🔺 Legmagasabb hőm. (${weather.maxTime}): ${weather.maxTemp} ℃\n🔻 Legalacsonyabb hőm. (${weather.minTime}): ${weather.minTemp} ℃\n🌅 Napkelte: ${weather.sunrise} Napnyugta: ${weather.sunset}`;
+    if (weather.warning) {
+      weatherBlock += `\n${weather.warning}`;
+    }
+
+    let gymBlock = "";
+    if (isSundayRun) {
+      const sundayStatus = gym.isWeekSuccess ? "🟢 sikeres hét" : "🔴 hiányos hét";
+      gymBlock = `🏋️ GYM:\n\n📆Heti nézet:\n${gym.weekView}\n${sundayStatus}`;
+    } else {
+      gymBlock = `🏋️ GYM:\n\n${gym.pushLine}\n${gym.pullLine}\n${gym.legLine}\n\n🏋️📆Heti nézet:\n${gym.weekView}\n\n🏋️💡Ajánlat: ${gym.recommendation} day`;
+    }
+
+    const fullText = [alarmLine, eventBlock, schoolLine, weatherBlock, gymBlock].join("\n\n");
+    document.getElementById("rawTextBox").textContent = fullText;
+
+    const container = document.getElementById("appContainer");
+    container.innerHTML = `
+      <section class="card">
+        <div class="card-header">
+          <span class="card-title">⏰ Ébresztés</span>
+          <span>${alarm.statusEmoji}</span>
+        </div>
+        <div class="main-value">${alarm.active ? alarm.timeStr : "Nincs beállítva"}</div>
+        ${alarm.active ? `<div class="sub-value">${alarm.diffText}</div>` : ""}
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <span class="card-title">📆 Események</span>
+          <span class="sub-value" style="margin:0">${events.length} db</span>
+        </div>
+        ${events.length === 0
+          ? `<div class="main-value" style="font-size:16px; color:var(--text-secondary)">Nincsenek események</div>`
+          : `<ul class="event-list">${events.map(e => `<li class="event-item"><span class="event-dot">●</span><span>${escapeHtml(e)}</span></li>`).join("")}</ul>`
+        }
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <span class="card-title">📚 Tanórák</span>
+        </div>
+        <div class="main-value" style="font-size:17px;">
+          ${schedule.hasSchool ? `${schedule.type} nap • ${schedule.count} óra` : "Nincsenek tanórák"}
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <span class="card-title">🌡️ Időjárás</span>
+          <span class="sub-value" style="margin:0; font-size:12px;">${weather.locLabel}</span>
+        </div>
+        <div class="weather-main">${weather.headline}</div>
+        <div class="weather-grid">
+          <div>🔺 Max (${weather.maxTime}): <strong>${weather.maxTemp} ℃</strong></div>
+          <div>🔻 Min (${weather.minTime}): <strong>${weather.minTemp} ℃</strong></div>
+          <div class="weather-full">🌅 Napkelte: ${weather.sunrise} &nbsp;•&nbsp; Napnyugta: ${weather.sunset}</div>
+          ${weather.warning ? `<div class="weather-alert">${weather.warning}</div>` : ""}
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <span class="card-title">🏋️ GYM</span>
+        </div>
+        ${!isSundayRun ? `
+          <div class="gym-rows">
+            <div>${gym.pushLine}</div>
+            <div>${gym.pullLine}</div>
+            <div>${gym.legLine}</div>
+          </div>
+        ` : ""}
+        <div class="week-strip-box">
+          <div class="week-strip-label">Heti nézet</div>
+          <div class="week-symbols">${gym.weekView}</div>
+          <div class="week-days-legend">
+            <span>H</span><span>K</span><span>Sze</span><span>Cs</span><span>P</span><span>Szo</span><span>V</span>
+          </div>
+        </div>
+        ${isSundayRun
+          ? `<div class="sunday-result">${gym.isWeekSuccess ? "🟢 Sikeres hét" : "🔴 Hiányos hét"}</div>`
+          : `<div class="recommendation-pill">💡 Ajánlat: ${gym.recommendation} day</div>`
+        }
+      </section>
+    `;
+
+    const dataSrc = loadedFromUrl
+      ? "Adatok betöltve a Shortcut linkből"
+      : (rawDataParam || localStorage.getItem("last_shortcut_data") || localStorage.getItem("last_shortcut_params"))
+        ? "Utolsó mentett adatok megjelenítve"
+        : "Várakozás a ?data= link paraméterre";
+
+    document.getElementById("sourceStatus").textContent = `${dataSrc} • ${weather.locLabel}`;
+
+    document.getElementById("toggleRawBtn").onclick = () => {
+      document.getElementById("rawTextBox").classList.toggle("visible");
+    };
+
+    document.getElementById("copyBtn").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(fullText);
+        const toast = document.getElementById("toast");
+        toast.classList.add("show");
+        setTimeout(() => toast.classList.remove("show"), 2000);
+      } catch (e) {}
+    };
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, m => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[m]));
+  }
+
+  renderApp();
+})();
+</script>
+</body>
+</html>
