@@ -6,20 +6,27 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Összefoglaló" />
-  <meta name="theme-color" content="#000000" />
+  <meta name="theme-color" content="#050507" />
   <title>Holnapi összefoglaló</title>
   <style>
     :root {
-      --bg: #000000;
-      --card: #1c1c1e;
-      --card-border: rgba(255, 255, 255, 0.08);
-      --text: #ffffff;
+      --bg: #050507;
+      --card: rgba(28, 28, 32, 0.72);
+      --card-solid: #1c1c20;
+      --card-border: rgba(255, 255, 255, 0.09);
+      --card-highlight: rgba(255, 255, 255, 0.04);
+      --text: #f5f5f7;
       --text-secondary: #8e8e93;
+      --text-muted: #636366;
       --accent: #0a84ff;
+      --indigo: #5e5ce6;
+      --purple: #bf5af2;
       --green: #30d158;
       --yellow: #ffd60a;
+      --orange: #ff9f0a;
       --red: #ff453a;
-      --radius: 20px;
+      --cyan: #64d2ff;
+      --radius: 24px;
     }
 
     * {
@@ -34,32 +41,69 @@
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
       line-height: 1.45;
-      padding: env(safe-area-inset-top, 20px) 16px calc(env(safe-area-inset-bottom, 20px) + 24px);
+      padding: env(safe-area-inset-top, 20px) 16px calc(env(safe-area-inset-bottom, 20px) + 32px);
       max-width: 540px;
       margin: 0 auto;
       -webkit-font-smoothing: antialiased;
+      position: relative;
+      overflow-x: hidden;
     }
 
+    /* Finom háttér fények (Ambient Glow) */
+    body::before,
+    body::after {
+      content: "";
+      position: fixed;
+      width: 320px;
+      height: 320px;
+      border-radius: 50%;
+      filter: blur(110px);
+      opacity: 0.22;
+      z-index: -1;
+      pointer-events: none;
+    }
+    body::before {
+      top: -90px;
+      left: -80px;
+      background: radial-gradient(circle, var(--indigo), transparent 70%);
+    }
+    body::after {
+      top: 260px;
+      right: -100px;
+      background: radial-gradient(circle, var(--accent), transparent 70%);
+    }
+
+    /* Fejléc */
     header {
       display: flex;
       justify-content: space-between;
-      align-items: flex-end;
-      padding: 12px 4px 18px;
+      align-items: center;
+      padding: 14px 4px 20px;
     }
 
-    .date-badge {
-      font-size: 13px;
+    .date-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
       font-weight: 600;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--accent);
-      margin-bottom: 2px;
+      letter-spacing: 0.05em;
+      color: var(--cyan);
+      background: rgba(100, 210, 255, 0.12);
+      border: 1px solid rgba(100, 210, 255, 0.22);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 6px;
     }
 
     h1 {
-      font-size: 28px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      background: linear-gradient(180deg, #ffffff 0%, #c7c7cc 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
 
     .header-actions {
@@ -69,182 +113,567 @@
 
     .icon-btn {
       background: var(--card);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
       border: 1px solid var(--card-border);
       color: var(--text);
-      border-radius: 12px;
-      padding: 8px 12px;
-      font-size: 13px;
-      font-weight: 600;
+      border-radius: 14px;
+      width: 40px;
+      height: 40px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      transition: opacity 0.15s, transform 0.1s;
+      justify-content: center;
+      transition: all 0.2s ease;
+    }
+
+    .icon-btn svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .icon-btn.active {
+      background: rgba(10, 132, 255, 0.2);
+      border-color: rgba(10, 132, 255, 0.45);
+      color: var(--cyan);
     }
 
     .icon-btn:active {
-      opacity: 0.7;
-      transform: scale(0.97);
+      transform: scale(0.93);
+      opacity: 0.8;
     }
 
+    /* Kártyák alap stílusa */
     .card {
       background: var(--card);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
       border: 1px solid var(--card-border);
       border-radius: var(--radius);
-      padding: 16px 18px;
-      margin-bottom: 12px;
+      padding: 18px 20px;
+      margin-bottom: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      animation: cardSlideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .card:nth-child(1) { animation-delay: 0.03s; }
+    .card:nth-child(2) { animation-delay: 0.08s; }
+    .card:nth-child(3) { animation-delay: 0.13s; }
+    .card:nth-child(4) { animation-delay: 0.18s; }
+    .card:nth-child(5) { animation-delay: 0.23s; }
+
+    @keyframes cardSlideUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
     }
 
     .card-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 10px;
+      margin-bottom: 14px;
     }
 
-    .card-title {
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--text-secondary);
+    .card-title-group {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 10px;
     }
 
-    .main-value {
-      font-size: 19px;
-      font-weight: 600;
+    .icon-badge {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+    }
+
+    .icon-badge svg {
+      width: 17px;
+      height: 17px;
+      stroke-width: 2.1;
+    }
+
+    .badge-alarm { background: rgba(255, 159, 10, 0.16); color: var(--orange); }
+    .badge-event { background: rgba(255, 69, 58, 0.16); color: var(--red); }
+    .badge-school { background: rgba(94, 92, 230, 0.18); color: #8280ff; }
+    .badge-weather { background: rgba(100, 210, 255, 0.16); color: var(--cyan); }
+    .badge-gym { background: rgba(48, 209, 88, 0.16); color: var(--green); }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
       letter-spacing: -0.01em;
+      color: var(--text);
     }
 
-    .sub-value {
-      font-size: 14px;
+    .status-chip {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .chip-green { background: rgba(48, 209, 88, 0.16); color: var(--green); border: 1px solid rgba(48, 209, 88, 0.28); }
+    .chip-yellow { background: rgba(255, 214, 10, 0.16); color: var(--yellow); border: 1px solid rgba(255, 214, 10, 0.28); }
+    .chip-red { background: rgba(255, 69, 58, 0.16); color: var(--red); border: 1px solid rgba(255, 69, 58, 0.28); }
+    .chip-neutral { background: rgba(255, 255, 255, 0.08); color: var(--text-secondary); }
+
+    /* 1. Ébresztés kártya */
+    .alarm-hero {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .alarm-time {
+      font-size: 38px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+
+    .alarm-time.off {
+      font-size: 22px;
       color: var(--text-secondary);
-      margin-top: 4px;
+      font-weight: 600;
     }
 
+    .alarm-countdown {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .sleep-bar-wrap {
+      margin-top: 14px;
+    }
+
+    .sleep-bar-track {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .sleep-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .sleep-bar-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 5px;
+    }
+
+    /* 2. Események kártya */
     .event-list {
       list-style: none;
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      margin-top: 8px;
+      gap: 10px;
     }
 
     .event-item {
-      background: rgba(255, 255, 255, 0.04);
-      padding: 10px 12px;
-      border-radius: 12px;
-      font-size: 15px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      padding: 12px 14px;
+      border-radius: 16px;
       display: flex;
-      align-items: baseline;
-      gap: 8px;
+      align-items: center;
+      gap: 12px;
+      position: relative;
+      overflow: hidden;
     }
 
-    .event-dot {
-      color: var(--accent);
-      font-weight: bold;
+    .event-item::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 8px;
+      bottom: 8px;
+      width: 3.5px;
+      border-radius: 4px;
+      background: var(--accent);
     }
 
-    .weather-main {
-      font-size: 17px;
+    .event-item.all-day::before { background: var(--purple); }
+    .event-item.multi-day::before { background: var(--orange); }
+
+    .event-time-badge {
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--cyan);
+      background: rgba(10, 132, 255, 0.14);
+      padding: 4px 9px;
+      border-radius: 8px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .event-item.all-day .event-time-badge {
+      color: #d896ff;
+      background: rgba(191, 90, 242, 0.16);
+    }
+
+    .event-item.multi-day .event-time-badge {
+      color: #ffb340;
+      background: rgba(255, 159, 10, 0.16);
+    }
+
+    .event-title-text {
+      font-size: 15px;
       font-weight: 600;
-      margin-bottom: 8px;
+      color: var(--text);
     }
 
-    .weather-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      font-size: 14px;
-      color: #d1d1d6;
-    }
-
-    .weather-full {
-      grid-column: 1 / -1;
-      padding-top: 4px;
-      border-top: 1px solid rgba(255,255,255,0.06);
+    .empty-state {
+      text-align: center;
+      padding: 12px 0 4px;
       color: var(--text-secondary);
-      font-size: 13px;
+      font-size: 14px;
     }
 
-    .weather-alert {
-      grid-column: 1 / -1;
-      background: rgba(255, 69, 58, 0.15);
-      color: #ff6961;
-      padding: 8px 10px;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 600;
-      margin-top: 4px;
-    }
-
-    .gym-rows {
+    /* 3. Tanórák kártya */
+    .school-content {
       display: flex;
-      flex-direction: column;
-      gap: 6px;
-      font-size: 15px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .school-type {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .school-sub {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .lesson-count-box {
+      background: rgba(94, 92, 230, 0.16);
+      border: 1px solid rgba(94, 92, 230, 0.3);
+      color: #a5a4ff;
+      padding: 8px 14px;
+      border-radius: 14px;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    /* 4. Időjárás kártya */
+    .weather-card {
+      background: linear-gradient(145deg, rgba(28, 36, 52, 0.82) 0%, rgba(22, 24, 32, 0.85) 100%);
+    }
+
+    .weather-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
       margin-bottom: 14px;
     }
 
-    .week-strip-box {
-      background: rgba(0, 0, 0, 0.35);
+    .weather-hero-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .weather-big-emoji {
+      font-size: 38px;
+      line-height: 1;
+      filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.3));
+    }
+
+    .weather-desc {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.35;
+    }
+
+    .weather-loc-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .weather-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .metric-tile {
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.06);
       border-radius: 14px;
-      padding: 12px;
+      padding: 10px 10px;
       text-align: center;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-bottom: 3px;
+    }
+
+    .metric-val {
+      font-size: 16px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-time {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+
+    .weather-alert {
+      margin-top: 10px;
+      background: rgba(255, 69, 58, 0.16);
+      border: 1px solid rgba(255, 69, 58, 0.35);
+      color: #ff6961;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* 5. GYM kártya */
+    .gym-rings-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .gym-ring-card {
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 18px;
+      padding: 12px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    .ring-wrapper {
+      position: relative;
+      width: 56px;
+      height: 56px;
+      margin-bottom: 8px;
+    }
+
+    .ring-svg {
+      width: 56px;
+      height: 56px;
+      transform: rotate(-90deg);
+    }
+
+    .ring-bg {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.08);
+      stroke-width: 5;
+    }
+
+    .ring-fg {
+      fill: none;
+      stroke-width: 5;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .ring-center-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .gym-split-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .gym-split-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    /* Heti nézet kapszulák */
+    .week-box {
+      background: rgba(0, 0, 0, 0.32);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 18px;
+      padding: 12px 10px;
       margin-bottom: 12px;
     }
 
-    .week-strip-label {
+    .week-box-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 4px 8px;
       font-size: 12px;
       color: var(--text-secondary);
-      margin-bottom: 6px;
     }
 
-    .week-symbols {
-      font-size: 20px;
-      letter-spacing: 3px;
-      font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+    .week-pills-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
     }
 
-    .week-days-legend {
+    .day-pill {
       display: flex;
+      flex-direction: column;
+      align-items: center;
       justify-content: center;
-      gap: 11px;
-      font-size: 11px;
+      padding: 8px 2px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid transparent;
+      gap: 4px;
+    }
+
+    .day-pill-name {
+      font-size: 10px;
+      font-weight: 700;
       color: var(--text-secondary);
-      margin-top: 4px;
+      text-transform: uppercase;
     }
 
-    .recommendation-pill {
-      background: rgba(10, 132, 255, 0.14);
-      border: 1px solid rgba(10, 132, 255, 0.3);
-      color: #64d2ff;
-      padding: 10px 14px;
-      border-radius: 12px;
+    .day-pill-icon {
       font-size: 15px;
-      font-weight: 600;
-      text-align: center;
+      line-height: 1.1;
     }
 
-    .sunday-result {
-      font-size: 16px;
-      font-weight: 600;
-      text-align: center;
-      padding: 10px;
-      border-radius: 12px;
-      background: rgba(255,255,255,0.05);
+    .day-pill-tag {
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
     }
 
+    .day-pill.done {
+      background: rgba(10, 132, 255, 0.16);
+      border-color: rgba(10, 132, 255, 0.32);
+    }
+    .day-pill.done .day-pill-tag { color: var(--cyan); }
+
+    .day-pill.today {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+    .day-pill.today .day-pill-name { color: #fff; }
+
+    .day-pill.today-done {
+      background: linear-gradient(180deg, rgba(48, 209, 88, 0.24) 0%, rgba(10, 132, 255, 0.2) 100%);
+      border-color: rgba(48, 209, 88, 0.45);
+    }
+    .day-pill.today-done .day-pill-name,
+    .day-pill.today-done .day-pill-tag { color: var(--green); }
+
+    .day-pill.tomorrow {
+      background: rgba(100, 210, 255, 0.1);
+      border: 1px dashed rgba(100, 210, 255, 0.45);
+    }
+    .day-pill.tomorrow .day-pill-name { color: var(--cyan); }
+
+    .day-pill.rest {
+      opacity: 0.55;
+    }
+
+    /* Ajánlás / Vasárnapi összegzés banner */
+    .gym-banner {
+      border-radius: 16px;
+      padding: 13px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    .gym-banner.recommend {
+      background: linear-gradient(135deg, rgba(10, 132, 255, 0.2) 0%, rgba(94, 92, 230, 0.22) 100%);
+      border: 1px solid rgba(100, 210, 255, 0.32);
+      color: #ffffff;
+    }
+
+    .gym-banner.recommend .rec-tag {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--cyan);
+      display: block;
+    }
+
+    .gym-banner.recommend .rec-value {
+      font-size: 18px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    .gym-banner.success {
+      background: rgba(48, 209, 88, 0.16);
+      border: 1px solid rgba(48, 209, 88, 0.35);
+      color: var(--green);
+      justify-content: center;
+    }
+
+    .gym-banner.incomplete {
+      background: rgba(255, 69, 58, 0.16);
+      border: 1px solid rgba(255, 69, 58, 0.35);
+      color: var(--red);
+      justify-content: center;
+    }
+
+    /* Nyers szöveg doboz */
     .raw-output {
       white-space: pre-wrap;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 13px;
-      line-height: 1.5;
+      line-height: 1.55;
       color: #e5e5ea;
-      background: #121214;
-      padding: 14px;
-      border-radius: 14px;
+      background: rgba(18, 18, 22, 0.9);
+      padding: 16px;
+      border-radius: 18px;
       border: 1px solid var(--card-border);
       display: none;
       margin-top: 12px;
@@ -255,10 +684,10 @@
     }
 
     .status-banner {
-      font-size: 12px;
-      color: var(--text-secondary);
+      font-size: 11px;
+      color: var(--text-muted);
       text-align: center;
-      margin-top: 14px;
+      margin-top: 16px;
     }
 
     .toast {
@@ -266,16 +695,18 @@
       bottom: 28px;
       left: 50%;
       transform: translateX(-50%) translateY(20px);
-      background: rgba(44, 44, 46, 0.95);
+      background: rgba(44, 44, 48, 0.96);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       color: #fff;
-      padding: 10px 18px;
+      padding: 10px 20px;
       border-radius: 999px;
       font-size: 14px;
-      font-weight: 500;
+      font-weight: 600;
       opacity: 0;
       pointer-events: none;
-      transition: all 0.25s ease;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
       z-index: 100;
     }
 
@@ -289,12 +720,16 @@
 
   <header>
     <div>
-      <div class="date-badge" id="targetDateBadge">Betöltés...</div>
+      <div class="date-pill" id="targetDateBadge">Betöltés...</div>
       <h1 id="pageTitle">Napi összefoglaló</h1>
     </div>
     <div class="header-actions">
-      <button class="icon-btn" id="toggleRawBtn" title="Szöveges nézet">Szöveg</button>
-      <button class="icon-btn" id="copyBtn" title="Másolás vágólapra">Másolás</button>
+      <button class="icon-btn" id="toggleRawBtn" title="Szöveges formátum" aria-label="Szöveges formátum">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      </button>
+      <button class="icon-btn" id="copyBtn" title="Másolás vágólapra" aria-label="Másolás vágólapra">
+        <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      </button>
     </div>
   </header>
 
@@ -314,10 +749,10 @@
     short_name: "Összefoglaló",
     start_url: ".",
     display: "standalone",
-    background_color: "#000000",
-    theme_color: "#000000",
+    background_color: "#050507",
+    theme_color: "#050507",
     icons: [{
-      src: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='112' fill='%231c1c1e'/><text x='256' y='325' font-size='240' text-anchor='middle'>🌙</text></svg>",
+      src: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='112' fill='%231c1c20'/><text x='256' y='325' font-size='240' text-anchor='middle'>🌙</text></svg>",
       sizes: "512x512",
       type: "image/svg+xml"
     }]
@@ -358,7 +793,7 @@
   const HU_DAYS = ["Vasárnap", "Hétfő", "Kedd", "Szerda", "Csütörtök", "Péntek", "Szombat"];
   const HU_MONTHS = ["jan.", "febr.", "márc.", "ápr.", "máj.", "jún.", "júl.", "aug.", "szept.", "okt.", "nov.", "dec."];
 
-  const targetDayIndex = targetDate.getDay(); // 0 = Vasárnap, 1 = Hétfő ... 6 = Szombat
+  const targetDayIndex = targetDate.getDay();
   const targetDayName = HU_DAYS[targetDayIndex];
 
   document.getElementById("targetDateBadge").textContent =
@@ -446,17 +881,15 @@
   // =========================================================================
   function processAlarm(alarmsRaw) {
     if (!alarmsRaw) {
-      return { timeStr: "nincs", diffText: "", statusEmoji: "⚪️", active: false };
+      return { timeStr: "nincs", diffText: "", statusEmoji: "⚪️", statusLabel: "Kikapcsolva", chipClass: "chip-neutral", totalMins: 0, active: false };
     }
 
-    // Kigyűjtjük az összes időpontot (pl. 6:40, 08:27) és külön az összes Igen/Nem értéket
     const times = [...alarmsRaw.matchAll(/\b(\d{1,2})[:.](\d{2})\b/g)]
       .map(m => `${m[1].padStart(2, "0")}:${m[2]}`);
 
     const states = [...alarmsRaw.matchAll(/\b(igen|nem|true|false|yes|no)\b/gi)]
       .map(m => /^(igen|true|yes)$/i.test(m[1]));
 
-    // Hétfő = 0, Kedd = 1, Szerda = 2, Csütörtök = 3, Péntek = 4, Szombat = 5, Vasárnap = 6
     const mondayFirstIdx = (targetDayIndex + 6) % 7;
 
     let timeVal = null;
@@ -464,24 +897,21 @@
 
     if (times.length >= 7) {
       timeVal = times[mondayFirstIdx];
-      if (states.length >= 7) {
-        enabledVal = states[mondayFirstIdx];
-      } else if (states.length > mondayFirstIdx) {
-        enabledVal = states[mondayFirstIdx];
-      }
+      if (states.length > mondayFirstIdx) enabledVal = states[mondayFirstIdx];
     } else if (times.length > 0) {
       timeVal = times[Math.min(mondayFirstIdx, times.length - 1)];
-      if (states.length > 0) {
-        enabledVal = states[Math.min(mondayFirstIdx, states.length - 1)];
-      }
+      if (states.length > 0) enabledVal = states[Math.min(mondayFirstIdx, states.length - 1)];
     }
 
     if (!timeVal || !enabledVal) {
       return {
         timeStr: "nincs",
         rawTime: timeVal || "",
-        diffText: timeVal ? `(${timeVal} kikapcsolva)` : "",
+        diffText: timeVal ? `${timeVal} (kikapcsolva)` : "Nincs aktív jelzés",
         statusEmoji: "⚪️",
+        statusLabel: "Kikapcsolva",
+        chipClass: "chip-neutral",
+        totalMins: 0,
         active: false
       };
     }
@@ -498,13 +928,30 @@
     const diffM = totalMins % 60;
 
     let statusEmoji = "🔴";
-    if (totalMins >= 8 * 60) statusEmoji = "🟢";
-    else if (totalMins >= 7 * 60) statusEmoji = "🟡";
+    let statusLabel = "Kevés alvás";
+    let chipClass = "chip-red";
+    let barColor = "var(--red)";
+
+    if (totalMins >= 8 * 60) {
+      statusEmoji = "🟢";
+      statusLabel = "Ideális (8+ óra)";
+      chipClass = "chip-green";
+      barColor = "var(--green)";
+    } else if (totalMins >= 7 * 60) {
+      statusEmoji = "🟡";
+      statusLabel = "Közepes (7–8 óra)";
+      chipClass = "chip-yellow";
+      barColor = "var(--yellow)";
+    }
 
     return {
       timeStr: timeVal,
       diffText: `${diffH} ó ${diffM} p múlva`,
       statusEmoji,
+      statusLabel,
+      chipClass,
+      barColor,
+      totalMins,
       active: true
     };
   }
@@ -572,7 +1019,15 @@
     const formatted = [];
     for (const ev of events) {
       if (ev.rawLine) {
-        formatted.push(ev.rawLine.replace(/^[•●\-]\s*/, ""));
+        const clean = ev.rawLine.replace(/^[•●\-]\s*/, "");
+        const splitMatch = clean.match(/^(Többnapos|Egész nap|\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2})\s*-?\s*(.*)$/i);
+        if (splitMatch) {
+          const badge = splitMatch[1];
+          const type = /többnapos/i.test(badge) ? "multi-day" : (/egész nap/i.test(badge) ? "all-day" : "timed");
+          formatted.push({ raw: clean, badge, title: splitMatch[2], type });
+        } else {
+          formatted.push({ raw: clean, badge: "Esemény", title: clean, type: "timed" });
+        }
         continue;
       }
       if (!ev.start) continue;
@@ -590,11 +1045,26 @@
       const eTime = `${pad(e.getHours())}:${pad(e.getMinutes())}`;
 
       if (diffDays > 1 || (diffDays === 1 && eTime !== "00:00")) {
-        formatted.push(`Többnapos - ${ev.title}`);
+        formatted.push({
+          raw: `Többnapos - ${ev.title}`,
+          badge: "Többnapos",
+          title: ev.title,
+          type: "multi-day"
+        });
       } else if ((sTime === "00:00" && eTime === "00:00") || (sTime === "00:00" && eTime === "23:59")) {
-        formatted.push(`Egész nap - ${ev.title}`);
+        formatted.push({
+          raw: `Egész nap - ${ev.title}`,
+          badge: "Egész nap",
+          title: ev.title,
+          type: "all-day"
+        });
       } else {
-        formatted.push(`${sTime} - ${eTime} ${ev.title}`);
+        formatted.push({
+          raw: `${sTime} - ${eTime} ${ev.title}`,
+          badge: `${sTime} – ${eTime}`,
+          title: ev.title,
+          type: "timed"
+        });
       }
     }
 
@@ -606,12 +1076,12 @@
   // =========================================================================
   function getSchedule(dayIdx) {
     switch (dayIdx) {
-      case 1: return { hasSchool: true, type: "Iskolai", count: "6 óra + 2 szalagavató próba" };
-      case 2: return { hasSchool: true, type: "Szakmai", count: "8" };
-      case 3: return { hasSchool: true, type: "Online", count: "7" };
-      case 4: return { hasSchool: true, type: "Iskolai", count: "6" };
-      case 5: return { hasSchool: true, type: "Szakmai", count: "7" };
-      default: return { hasSchool: false, type: "", count: "0" };
+      case 1: return { hasSchool: true, type: "Iskolai nap", count: "6 óra + 2 szalagavató próba", rawCount: "6 óra + 2 szalagavató próba", rawType: "Iskolai" };
+      case 2: return { hasSchool: true, type: "Szakmai nap", count: "8 tanóra", rawCount: "8", rawType: "Szakmai" };
+      case 3: return { hasSchool: true, type: "Online nap", count: "7 tanóra", rawCount: "7", rawType: "Online" };
+      case 4: return { hasSchool: true, type: "Iskolai nap", count: "6 tanóra", rawCount: "6", rawType: "Iskolai" };
+      case 5: return { hasSchool: true, type: "Szakmai nap", count: "7 tanóra", rawCount: "7", rawType: "Szakmai" };
+      default: return { hasSchool: false, type: "Hétvége", count: "0 óra", rawCount: "0", rawType: "" };
     }
   }
 
@@ -690,16 +1160,34 @@
     const pushNeeded = Math.max(0, 2 - pushDone);
     const pullNeeded = Math.max(0, 2 - pullDone);
 
+    const SHORT_DAYS = ["H", "K", "Sze", "Cs", "P", "Szo", "V"];
     const symbols = [];
+    const dayCards = [];
+
     for (let i = 0; i < 7; i++) {
+      const slotType = weekSlots[i] ? weekSlots[i].toUpperCase() : "";
       if (i < todayMonIdx) {
-        symbols.push(weekSlots[i] ? "🟦" : "__");
+        if (weekSlots[i]) {
+          symbols.push("🟦");
+          dayCards.push({ label: SHORT_DAYS[i], icon: "🟦", tag: slotType, cls: "done" });
+        } else {
+          symbols.push("__");
+          dayCards.push({ label: SHORT_DAYS[i], icon: "—", tag: "REST", cls: "rest" });
+        }
       } else if (i === todayMonIdx) {
-        symbols.push(weekSlots[i] ? "🔷" : "◻️");
+        if (weekSlots[i]) {
+          symbols.push("🔷");
+          dayCards.push({ label: SHORT_DAYS[i], icon: "🔷", tag: slotType, cls: "today-done" });
+        } else {
+          symbols.push("◻️");
+          dayCards.push({ label: SHORT_DAYS[i], icon: "◻️", tag: "MA", cls: "today" });
+        }
       } else if (i === todayMonIdx + 1 && !isSundayRun) {
         symbols.push("🔜");
+        dayCards.push({ label: SHORT_DAYS[i], icon: "🔜", tag: "HOLNAP", cls: "tomorrow" });
       } else {
         symbols.push("❔");
+        dayCards.push({ label: SHORT_DAYS[i], icon: "·", tag: "—", cls: "" });
       }
     }
 
@@ -749,10 +1237,14 @@
     }
 
     return {
+      pushDone, pushNeeded,
+      pullDone, pullNeeded,
+      legDone,
       pushLine,
       pullLine,
       legLine,
       weekView: symbols.join(""),
+      dayCards,
       recommendation,
       isWeekSuccess
     };
@@ -775,20 +1267,13 @@
           const loc = {
             lat: pos.coords.latitude,
             lon: pos.coords.longitude,
-            accuracy: Math.round(pos.coords.accuracy),
             isFallback: false
           };
           localStorage.setItem("last_known_location", JSON.stringify({ lat: loc.lat, lon: loc.lon }));
           resolve(loc);
         },
-        () => {
-          resolve(fallback);
-        },
-        {
-          enableHighAccuracy: true,
-          timeout: 6000,
-          maximumAge: 0
-        }
+        () => resolve(fallback),
+        { enableHighAccuracy: true, timeout: 6000, maximumAge: 0 }
       );
     });
   }
@@ -834,17 +1319,21 @@
       const precipSum = Math.round(data.daily.precipitation_sum[0] || 0);
       const snowSum = Math.round(data.daily.snowfall_sum[0] || 0);
 
-      let headline = "☀️ Napos idő a nap jelentős részében";
+      let emoji = "☀️";
+      let descText = "Napos idő a nap jelentős részében";
       let warning = "";
 
       if (snowSum > 0 || (code >= 71 && code <= 77) || code === 85 || code === 86) {
         const range = snowHours.length ? `${snowHours[0]} - ${snowHours[snowHours.length - 1]}` : "nap közben";
-        headline = `❄️ Havazás ${range} (${Math.max(1, snowSum)} cm)`;
+        emoji = "❄️";
+        descText = `Havazás ${range} (${Math.max(1, snowSum)} cm)`;
       } else if (precipSum > 0 || (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95) {
         const range = precipHours.length ? `${precipHours[0]} - ${precipHours[precipHours.length - 1]}` : "nap közben";
-        headline = `🌧️ Eső ${range} (${Math.max(1, precipSum)} mm)`;
-      } else if (code >= 1 && code <= 3 || code === 45 || code === 48) {
-        headline = "🌥️ Felhős idő a nap jelentős részében";
+        emoji = "🌧️";
+        descText = `Eső ${range} (${Math.max(1, precipSum)} mm)`;
+      } else if ((code >= 1 && code <= 3) || code === 45 || code === 48) {
+        emoji = "🌥️";
+        descText = "Felhős idő a nap jelentős részében";
       }
 
       if (code >= 95 || Math.round(maxTemp) >= 35 || Math.round(minTemp) <= -10) {
@@ -852,7 +1341,9 @@
       }
 
       return {
-        headline,
+        emoji,
+        descText,
+        headline: `${emoji} ${descText}`,
         maxTemp: Math.round(maxTemp),
         maxTime,
         minTemp: Math.round(minTemp),
@@ -862,10 +1353,12 @@
         warning,
         locLabel: loc.isFallback
           ? `Tartalék pozíció (${Number(latitude).toFixed(2)}, ${Number(longitude).toFixed(2)})`
-          : `Jelenlegi GPS (${Number(latitude).toFixed(2)}, ${Number(longitude).toFixed(2)})`
+          : `GPS (${Number(latitude).toFixed(2)}, ${Number(longitude).toFixed(2)})`
       };
     } catch (err) {
       return {
+        emoji: "🌥️",
+        descText: "Időjárás adat nem elérhető",
         headline: "🌥️ Időjárás adat nem elérhető (offline)",
         maxTemp: "-",
         maxTime: "--:--",
@@ -874,13 +1367,40 @@
         sunrise: "--:--",
         sunset: "--:--",
         warning: "",
-        locLabel: "Helyszín nem elérhető"
+        locLabel: "Offline"
       };
     }
   }
 
   // =========================================================================
-  // 9. RENDERELÉS ÉS SZÖVEGES KIMENET ÖSSZEÁLLÍTÁSA
+  // 9. RING DIAGRAM SEGÉDFÜGGVÉNY (GYM)
+  // =========================================================================
+  function renderGymRing(title, done, target, color, subText) {
+    const radius = 22;
+    const circumference = 2 * Math.PI * radius;
+    const ratio = Math.min(1, done / target);
+    const offset = circumference * (1 - ratio);
+
+    return `
+      <div class="gym-ring-card">
+        <div class="ring-wrapper">
+          <svg class="ring-svg" viewBox="0 0 56 56">
+            <circle class="ring-bg" cx="28" cy="28" r="${radius}" />
+            <circle class="ring-fg" cx="28" cy="28" r="${radius}"
+              stroke="${color}"
+              stroke-dasharray="${circumference}"
+              stroke-dashoffset="${offset}" />
+          </svg>
+          <div class="ring-center-text" style="color:${done >= target ? color : 'var(--text)'}">${done}/${target}</div>
+        </div>
+        <div class="gym-split-name">${title}</div>
+        <div class="gym-split-sub">${subText}</div>
+      </div>
+    `;
+  }
+
+  // =========================================================================
+  // 10. RENDERELÉS ÉS SZÖVEGES KIMENET ÖSSZEÁLLÍTÁSA
   // =========================================================================
   async function renderApp() {
     const alarm = processAlarm(parsedInput.alarmsRaw);
@@ -890,6 +1410,7 @@
     const loc = await getCurrentLocation();
     const weather = await fetchWeather(loc);
 
+    // 1. Nyers szöveges kimenet (eredeti formátumban)
     const alarmLine = alarm.active
       ? `⏰ Ébresztés: ${alarm.timeStr} - ${alarm.diffText} ${alarm.statusEmoji}`
       : `⏰ Ébresztés: nincs`;
@@ -899,11 +1420,11 @@
       eventBlock = `📆 Nincsenek események`;
     } else {
       eventBlock = `📆 Események: Holnap ${events.length} eseményed lesz:\n\n` +
-        events.map(e => `● ${e}`).join("\n");
+        events.map(e => `● ${e.raw}`).join("\n");
     }
 
     const schoolLine = schedule.hasSchool
-      ? `📚 Órák: Holnap ${schedule.type} napod és ${schedule.count} órád lesz`
+      ? `📚 Órák: Holnap ${schedule.rawType} napod és ${schedule.rawCount} órád lesz`
       : `📚 Órák: Holnap nincsenek tanórák`;
 
     let weatherBlock = `🌡️ Időjárás:\n${weather.headline}\n🔺 Legmagasabb hőm. (${weather.maxTime}): ${weather.maxTemp} ℃\n🔻 Legalacsonyabb hőm. (${weather.minTime}): ${weather.minTemp} ℃\n🌅 Napkelte: ${weather.sunrise} Napnyugta: ${weather.sunset}`;
@@ -922,86 +1443,181 @@
     const fullText = [alarmLine, eventBlock, schoolLine, weatherBlock, gymBlock].join("\n\n");
     document.getElementById("rawTextBox").textContent = fullText;
 
+    // 2. Alvás progress bar százalék (9 óra = 100%)
+    const sleepPct = alarm.active ? Math.min(100, Math.round((alarm.totalMins / (9 * 60)) * 100)) : 0;
+
+    // 3. Kártyás UI renderelése
     const container = document.getElementById("appContainer");
     container.innerHTML = `
+      <!-- ÉBRESZTÉS KÁRTYA -->
       <section class="card">
         <div class="card-header">
-          <span class="card-title">⏰ Ébresztés</span>
-          <span>${alarm.statusEmoji}</span>
+          <div class="card-title-group">
+            <div class="icon-badge badge-alarm">⏰</div>
+            <span class="card-title">Ébresztés</span>
+          </div>
+          <span class="status-chip ${alarm.chipClass}">${alarm.statusEmoji} ${alarm.statusLabel}</span>
         </div>
-        <div class="main-value">${alarm.active ? alarm.timeStr : "Nincs beállítva"}</div>
-        ${alarm.diffText ? `<div class="sub-value">${alarm.diffText}</div>` : ""}
+        <div class="alarm-hero">
+          <div class="alarm-time ${alarm.active ? "" : "off"}">${alarm.active ? alarm.timeStr : "Nincs beállítva"}</div>
+          <div class="alarm-countdown">${alarm.diffText}</div>
+        </div>
+        ${alarm.active ? `
+          <div class="sleep-bar-wrap">
+            <div class="sleep-bar-track">
+              <div class="sleep-bar-fill" style="width:${sleepPct}%; background:${alarm.barColor};"></div>
+            </div>
+            <div class="sleep-bar-labels">
+              <span>0 ó</span>
+              <span>7 ó</span>
+              <span>8+ ó</span>
+            </div>
+          </div>
+        ` : ""}
       </section>
 
+      <!-- ESEMÉNYEK KÁRTYA -->
       <section class="card">
         <div class="card-header">
-          <span class="card-title">📆 Események</span>
-          <span class="sub-value" style="margin:0">${events.length} db</span>
+          <div class="card-title-group">
+            <div class="icon-badge badge-event">📆</div>
+            <span class="card-title">Események</span>
+          </div>
+          <span class="status-chip ${events.length > 0 ? "chip-neutral" : "chip-green"}">${events.length} db</span>
         </div>
         ${events.length === 0
-          ? `<div class="main-value" style="font-size:16px; color:var(--text-secondary)">Nincsenek események</div>`
-          : `<ul class="event-list">${events.map(e => `<li class="event-item"><span class="event-dot">●</span><span>${escapeHtml(e)}</span></li>`).join("")}</ul>`
+          ? `<div class="empty-state">Szabad napod van, nincsenek események</div>`
+          : `<ul class="event-list">
+              ${events.map(e => `
+                <li class="event-item ${e.type}">
+                  <span class="event-time-badge">${escapeHtml(e.badge)}</span>
+                  <span class="event-title-text">${escapeHtml(e.title)}</span>
+                </li>
+              `).join("")}
+            </ul>`
         }
       </section>
 
+      <!-- TANÓRÁK KÁRTYA -->
       <section class="card">
         <div class="card-header">
-          <span class="card-title">📚 Tanórák</span>
+          <div class="card-title-group">
+            <div class="icon-badge badge-school">📚</div>
+            <span class="card-title">Tanórák</span>
+          </div>
+          <span class="status-chip chip-neutral">${targetDayName}</span>
         </div>
-        <div class="main-value" style="font-size:17px;">
-          ${schedule.hasSchool ? `${schedule.type} nap • ${schedule.count} óra` : "Nincsenek tanórák"}
+        <div class="school-content">
+          <div>
+            <div class="school-type">${schedule.type}</div>
+            <div class="school-sub">${schedule.hasSchool ? "Órarend szerinti beosztás" : "Nincsenek tanórák"}</div>
+          </div>
+          ${schedule.hasSchool ? `<div class="lesson-count-box">${schedule.count}</div>` : ""}
         </div>
       </section>
 
-      <section class="card">
+      <!-- IDŐJÁRÁS KÁRTYA -->
+      <section class="card weather-card">
         <div class="card-header">
-          <span class="card-title">🌡️ Időjárás</span>
-          <span class="sub-value" style="margin:0; font-size:12px;">${weather.locLabel}</span>
+          <div class="card-title-group">
+            <div class="icon-badge badge-weather">🌡️</div>
+            <span class="card-title">Időjárás</span>
+          </div>
+          <span class="status-chip chip-neutral">${weather.locLabel}</span>
         </div>
-        <div class="weather-main">${weather.headline}</div>
-        <div class="weather-grid">
-          <div>🔺 Max (${weather.maxTime}): <strong>${weather.maxTemp} ℃</strong></div>
-          <div>🔻 Min (${weather.minTime}): <strong>${weather.minTemp} ℃</strong></div>
-          <div class="weather-full">🌅 Napkelte: ${weather.sunrise} &nbsp;•&nbsp; Napnyugta: ${weather.sunset}</div>
-          ${weather.warning ? `<div class="weather-alert">${weather.warning}</div>` : ""}
+        <div class="weather-top">
+          <div class="weather-hero-left">
+            <div class="weather-big-emoji">${weather.emoji}</div>
+            <div>
+              <div class="weather-desc">${weather.descText}</div>
+              <div class="weather-loc-sub">Napkelte ${weather.sunrise} • Napnyugta ${weather.sunset}</div>
+            </div>
+          </div>
         </div>
+        <div class="weather-metrics">
+          <div class="metric-tile">
+            <div class="metric-label">🔺 Maximum</div>
+            <div class="metric-val" style="color:var(--orange)">${weather.maxTemp} ℃</div>
+            <div class="metric-time">${weather.maxTime}</div>
+          </div>
+          <div class="metric-tile">
+            <div class="metric-label">🔻 Minimum</div>
+            <div class="metric-val" style="color:var(--cyan)">${weather.minTemp} ℃</div>
+            <div class="metric-time">${weather.minTime}</div>
+          </div>
+          <div class="metric-tile">
+            <div class="metric-label">🌅 Nappal</div>
+            <div class="metric-val" style="font-size:13px; padding-top:3px;">${weather.sunrise}</div>
+            <div class="metric-time">→ ${weather.sunset}</div>
+          </div>
+        </div>
+        ${weather.warning ? `<div class="weather-alert">${weather.warning}</div>` : ""}
       </section>
 
+      <!-- GYM KÁRTYA -->
       <section class="card">
         <div class="card-header">
-          <span class="card-title">🏋️ GYM</span>
+          <div class="card-title-group">
+            <div class="icon-badge badge-gym">🏋️</div>
+            <span class="card-title">GYM</span>
+          </div>
+          <span class="status-chip ${gym.isWeekSuccess ? "chip-green" : "chip-neutral"}">
+            ${gym.isWeekSuccess ? "🟢 Cél teljesítve" : "Heti terv"}
+          </span>
         </div>
+
         ${!isSundayRun ? `
-          <div class="gym-rows">
-            <div>${gym.pushLine}</div>
-            <div>${gym.pullLine}</div>
-            <div>${gym.legLine}</div>
+          <div class="gym-rings-grid">
+            ${renderGymRing("Push", gym.pushDone, 2, "var(--green)", gym.pushNeeded > 0 ? `${gym.pushNeeded} szükséges` : "Kész")}
+            ${renderGymRing("Pull", gym.pullDone, 2, "var(--accent)", gym.pullNeeded > 0 ? `${gym.pullNeeded} szükséges` : "Kész")}
+            ${renderGymRing("Leg", gym.legDone, 1, "var(--purple)", gym.legDone === 0 ? "Opcionális" : "Kész")}
           </div>
         ` : ""}
-        <div class="week-strip-box">
-          <div class="week-strip-label">Heti nézet</div>
-          <div class="week-symbols">${gym.weekView}</div>
-          <div class="week-days-legend">
-            <span>H</span><span>K</span><span>Sze</span><span>Cs</span><span>P</span><span>Szo</span><span>V</span>
+
+        <div class="week-box">
+          <div class="week-box-header">
+            <span>Heti nézet</span>
+            <span style="letter-spacing:1px;">${gym.weekView}</span>
+          </div>
+          <div class="week-pills-grid">
+            ${gym.dayCards.map(d => `
+              <div class="day-pill ${d.cls}">
+                <span class="day-pill-name">${d.label}</span>
+                <span class="day-pill-icon">${d.icon}</span>
+                <span class="day-pill-tag">${d.tag}</span>
+              </div>
+            `).join("")}
           </div>
         </div>
+
         ${isSundayRun
-          ? `<div class="sunday-result">${gym.isWeekSuccess ? "🟢 Sikeres hét" : "🔴 Hiányos hét"}</div>`
-          : `<div class="recommendation-pill">💡 Ajánlat: ${gym.recommendation} day</div>`
+          ? `<div class="gym-banner ${gym.isWeekSuccess ? "success" : "incomplete"}">
+              ${gym.isWeekSuccess ? "🟢 Sikeres hét — minden cél teljesítve!" : "🔴 Hiányos hét — elmaradt kötelező edzés"}
+            </div>`
+          : `<div class="gym-banner recommend">
+              <div>
+                <span class="rec-tag">💡 Holnapi edzésajánlat</span>
+                <span class="rec-value">${gym.recommendation} day</span>
+              </div>
+              <span style="font-size:24px;">${gym.recommendation === "Rest" ? "🧘‍♂️" : "🔥"}</span>
+            </div>`
         }
       </section>
     `;
 
     const dataSrc = loadedFromUrl
-      ? "Adatok betöltve a Shortcut linkből"
+      ? "Shortcut linkből frissítve"
       : (rawDataParam || localStorage.getItem("last_shortcut_data") || localStorage.getItem("last_shortcut_params"))
-        ? "Utolsó mentett adatok megjelenítve"
-        : "Várakozás a ?data= link paraméterre";
+        ? "Utolsó mentett adatok"
+        : "Várakozás a ?data= linkre";
 
     document.getElementById("sourceStatus").textContent = `${dataSrc} • ${weather.locLabel}`;
 
-    document.getElementById("toggleRawBtn").onclick = () => {
-      document.getElementById("rawTextBox").classList.toggle("visible");
+    const toggleBtn = document.getElementById("toggleRawBtn");
+    toggleBtn.onclick = () => {
+      const box = document.getElementById("rawTextBox");
+      box.classList.toggle("visible");
+      toggleBtn.classList.toggle("active");
     };
 
     document.getElementById("copyBtn").onclick = async () => {
