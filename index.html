@@ -628,11 +628,12 @@
       margin-top: 2px;
     }
 
+    /* HETI NÉZET - EGYSÉGES MAGASSÁGÚ KÁRTYA */
     .week-box {
       background: var(--week-box-bg);
       border: 1px solid var(--subtle-border);
       border-radius: 22px;
-      padding: 16px 12px 14px;
+      padding: 16px 10px 14px;
       margin-bottom: 14px;
     }
 
@@ -656,27 +657,22 @@
     .week-pills-grid {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
-      gap: 6px;
-      align-items: start;
-    }
-
-    .day-col {
-      display: flex;
-      flex-direction: column;
+      gap: 5px;
       align-items: center;
     }
 
     .day-pill {
       width: 100%;
+      height: 92px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: flex-start;
-      padding: 8px 2px 10px;
+      justify-content: space-between;
+      padding: 8px 1px 7px;
       border-radius: 16px;
       background: rgba(255, 255, 255, 0.03);
       border: 1px solid transparent;
-      min-height: 76px;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
     }
 
     body.light-mode .day-pill {
@@ -687,7 +683,6 @@
       font-size: 11px;
       font-weight: 700;
       color: var(--text-secondary);
-      margin-bottom: 7px;
       line-height: 1;
     }
 
@@ -703,6 +698,7 @@
       font-variant-numeric: tabular-nums;
       background: rgba(255, 255, 255, 0.06);
       color: var(--text-muted);
+      flex-shrink: 0;
     }
 
     body.light-mode .day-circle {
@@ -730,35 +726,68 @@
     }
 
     .day-pill-sub {
-      margin-top: 5px;
-      font-size: 9px;
+      font-size: 8.5px;
       font-weight: 800;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.02em;
       text-transform: uppercase;
       color: var(--accent);
       line-height: 1;
+      height: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
-    .day-pill.current {
+    /* Finomabb jelölés a "ma" napra, ha holnapi nézetben is megjelenik */
+    .day-pill.anchor-today {
       background: var(--card-solid);
-      border: 2px solid var(--text);
+      border: 1.5px dashed var(--text-secondary);
     }
 
-    .day-pill.current .day-pill-name {
+    .day-pill.anchor-today .day-pill-name {
       color: var(--text);
-      font-weight: 800;
+      font-weight: 700;
     }
 
-    .day-pill.current .day-circle {
+    .day-pill.anchor-today .day-circle {
       background: transparent;
       border: 1.5px dashed var(--text-secondary);
       color: var(--text);
+    }
+
+    .day-pill.anchor-today.done .day-circle {
+      background: var(--accent);
+      border: none;
+      color: #ffffff;
+    }
+
+    /* Határozottabb kijelölés az aktív cél-napra (ma a "Mai nap" módban, holnap a "Holnapi nap" módban) */
+    .day-pill.target-day {
+      background: var(--card-solid);
+      border: 2px solid var(--text);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+    }
+
+    .day-pill.target-day .day-pill-name {
+      color: var(--text);
       font-weight: 800;
     }
 
-    .day-pill.current.done .day-circle {
+    .day-pill.target-day .day-circle {
+      background: transparent;
+      border: 2px solid var(--text);
+      color: var(--text);
+      font-weight: 800;
+    }
+
+    .day-pill.target-day.done {
+      border-color: var(--accent);
+      box-shadow: 0 3px 10px rgba(10, 132, 255, 0.2);
+    }
+
+    .day-pill.target-day.done .day-circle {
       background: var(--accent);
-      border: none;
+      border: 2px solid var(--accent);
       color: #ffffff;
     }
 
@@ -1155,7 +1184,7 @@
   }
 
   // =========================================================================
-  // 5. ÉBRESZTÉS FELDOLGOZÁSA (MÚLTBELI ÉBRESZTÉS KEZELÉSÉVEL)
+  // 5. ÉBRESZTÉS FELDOLGOZÁSA
   // =========================================================================
   function processAlarm(alarmsRaw, ctx) {
     const { timeVal, enabledVal } = extractAlarmForDayIndex(alarmsRaw, ctx.targetDayIndex);
@@ -1406,6 +1435,8 @@
     const recentLines = lines.slice(startIdx);
 
     const todayMonIdx = (ctx.baseDay.getDay() + 6) % 7;
+    const targetMonIdx = (ctx.targetDate.getDay() + 6) % 7;
+
     const mondayOfWeek = new Date(ctx.baseDay);
     mondayOfWeek.setDate(ctx.baseDay.getDate() - todayMonIdx);
     mondayOfWeek.setHours(0, 0, 0, 0);
@@ -1469,6 +1500,10 @@
     const SHORT_DAYS = ["H", "K", "Sze", "Cs", "P", "Szo", "V"];
     const dayCards = [];
 
+    const isSameWeekTarget =
+      ctx.targetDate >= mondayOfWeek &&
+      ctx.targetDate < new Date(mondayOfWeek.getFullYear(), mondayOfWeek.getMonth(), mondayOfWeek.getDate() + 7);
+
     for (let i = 0; i < 7; i++) {
       const cellDate = new Date(mondayOfWeek);
       cellDate.setDate(mondayOfWeek.getDate() + i);
@@ -1476,36 +1511,38 @@
 
       const slotType = weekSlots[i];
       const isPast = i < todayMonIdx;
-      const isCurrent = i === todayMonIdx;
-      const isFuture = i > todayMonIdx;
+      const isTodayAnchor = i === todayMonIdx;
+      const isTargetDay = isSameWeekTarget && i === targetMonIdx;
+
+      let highlightCls = "";
+      if (viewMode === "today") {
+        if (isTodayAnchor) highlightCls = "target-day";
+      } else {
+        // Holnapi nézet: a holnap határozottabb jelölést, a ma finomabb jelölést kap
+        if (isTargetDay && !isTodayAnchor) highlightCls = "target-day";
+        else if (isTodayAnchor) highlightCls = "anchor-today";
+      }
 
       if (slotType) {
         dayCards.push({
           label: SHORT_DAYS[i],
           circleContent: "✓",
           subLabel: slotType.toUpperCase(),
-          cls: isCurrent ? "done current" : "done"
+          cls: `done ${highlightCls}`.trim()
         });
       } else if (isPast) {
         dayCards.push({
           label: SHORT_DAYS[i],
           circleContent: "—",
           subLabel: "",
-          cls: ""
-        });
-      } else if (isCurrent) {
-        dayCards.push({
-          label: SHORT_DAYS[i],
-          circleContent: String(dayNumber),
-          subLabel: "",
-          cls: "current"
+          cls: highlightCls
         });
       } else {
         dayCards.push({
           label: SHORT_DAYS[i],
           circleContent: String(dayNumber),
           subLabel: "",
-          cls: isFuture ? "future" : ""
+          cls: highlightCls
         });
       }
     }
@@ -1862,12 +1899,10 @@
           </div>
           <div class="week-pills-grid">
             ${gym.dayCards.map(d => `
-              <div class="day-col">
-                <div class="day-pill ${d.cls}">
-                  <span class="day-pill-name">${d.label}</span>
-                  <div class="day-circle">${d.circleContent}</div>
-                  ${d.subLabel ? `<span class="day-pill-sub">${d.subLabel}</span>` : ""}
-                </div>
+              <div class="day-pill ${d.cls}">
+                <span class="day-pill-name">${d.label}</span>
+                <div class="day-circle">${d.circleContent}</div>
+                <span class="day-pill-sub">${d.subLabel || ""}</span>
               </div>
             `).join("")}
           </div>
