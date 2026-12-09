@@ -1559,6 +1559,11 @@
 
     const isWeekSuccess = (pushDone >= 2 && pullDone >= 2);
 
+    const todaySlot = weekSlots[todayMonIdx];
+    const todayWorkoutLabel = todaySlot
+      ? `${todaySlot.charAt(0).toUpperCase() + todaySlot.slice(1)} day`
+      : "Még nincs rögzítve";
+
     let recommendation = "Rest";
     const remainingDaysInWeek = 6 - todayMonIdx;
     const mandatoryRemaining = pushNeeded + pullNeeded;
@@ -1596,6 +1601,8 @@
       legDone,
       totalDone,
       dayCards,
+      todaySlot,
+      todayWorkoutLabel,
       recommendation,
       isWeekSuccess
     };
@@ -1777,8 +1784,27 @@
     }
     const weather = await fetchWeather(cachedLocation, ctx);
 
-    const dayPrefix = viewMode === "today" ? "Mai" : "Holnapi";
     const sleepPct = (alarm.active && !alarm.isPast) ? Math.min(100, Math.round((alarm.totalMins / (9 * 60)) * 100)) : 0;
+
+    const gymBottomBanner = viewMode === "today"
+      ? `<div class="gym-banner recommend">
+          <div>
+            <span class="rec-tag">🏋️ Mai edzés</span>
+            <span class="rec-value">${gym.todayWorkoutLabel}</span>
+          </div>
+          <span style="font-size:24px;">${gym.todaySlot ? "💪" : "⏳"}</span>
+        </div>`
+      : (ctx.isSundayRun
+          ? `<div class="gym-banner ${gym.isWeekSuccess ? "success" : "incomplete"}">
+              ${gym.isWeekSuccess ? "🟢 Sikeres hét — minden cél teljesítve!" : "🔴 Hiányos hét — elmaradt kötelező edzés"}
+            </div>`
+          : `<div class="gym-banner recommend">
+              <div>
+                <span class="rec-tag">💡 Holnapi edzésajánlat</span>
+                <span class="rec-value">${gym.recommendation} day</span>
+              </div>
+              <span style="font-size:24px;">${gym.recommendation === "Rest" ? "🧘‍♂️" : "🔥"}</span>
+            </div>`);
 
     const container = document.getElementById("appContainer");
     container.innerHTML = `
@@ -1918,18 +1944,7 @@
           </div>
         </div>
 
-        ${ctx.isSundayRun
-          ? `<div class="gym-banner ${gym.isWeekSuccess ? "success" : "incomplete"}">
-              ${gym.isWeekSuccess ? "🟢 Sikeres hét — minden cél teljesítve!" : "🔴 Hiányos hét — elmaradt kötelező edzés"}
-            </div>`
-          : `<div class="gym-banner recommend">
-              <div>
-                <span class="rec-tag">💡 ${dayPrefix} edzésajánlat</span>
-                <span class="rec-value">${gym.recommendation} day</span>
-              </div>
-              <span style="font-size:24px;">${gym.recommendation === "Rest" ? "🧘‍♂️" : "🔥"}</span>
-            </div>`
-        }
+        ${gymBottomBanner}
       </section>
     `;
 
