@@ -109,7 +109,6 @@
       background: radial-gradient(circle, var(--glow-2), transparent 70%);
     }
 
-    /* Fejléc */
     header {
       display: flex;
       justify-content: space-between;
@@ -198,7 +197,6 @@
       opacity: 0.8;
     }
 
-    /* DND aktív állapot sáv */
     .dnd-banner {
       display: none;
       align-items: center;
@@ -229,7 +227,6 @@
       cursor: pointer;
     }
 
-    /* Kártyák alap stílusa */
     .card {
       background: var(--card);
       backdrop-filter: blur(24px);
@@ -308,7 +305,6 @@
     .chip-red { background: rgba(255, 69, 58, 0.16); color: var(--red); border: 1px solid rgba(255, 69, 58, 0.28); }
     .chip-neutral { background: var(--subtle-surface); color: var(--text-secondary); border: 1px solid var(--subtle-border); }
 
-    /* 1. Ébresztés kártya */
     .alarm-hero {
       display: flex;
       align-items: baseline;
@@ -361,7 +357,6 @@
       margin-top: 5px;
     }
 
-    /* 2. Események kártya */
     .event-list {
       list-style: none;
       display: flex;
@@ -430,7 +425,6 @@
       font-size: 14px;
     }
 
-    /* 3. Tanórák kártya */
     .school-content {
       display: flex;
       align-items: center;
@@ -462,7 +456,6 @@
       flex-shrink: 0;
     }
 
-    /* 4. Időjárás kártya */
     .weather-card {
       background: linear-gradient(145deg, rgba(28, 36, 52, 0.85) 0%, rgba(22, 24, 32, 0.88) 100%);
     }
@@ -550,7 +543,6 @@
       gap: 8px;
     }
 
-    /* 5. GYM kártya */
     .gym-rings-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -618,7 +610,6 @@
       margin-top: 2px;
     }
 
-    /* Heti nézet kapszulák */
     .week-box {
       background: var(--week-box-bg);
       border: 1px solid var(--subtle-border);
@@ -702,7 +693,6 @@
       opacity: 0.55;
     }
 
-    /* Ajánlás / Vasárnapi összegzés banner */
     .gym-banner {
       border-radius: 16px;
       padding: 13px 16px;
@@ -747,7 +737,6 @@
       justify-content: center;
     }
 
-    /* Nyers szöveg doboz */
     .raw-output {
       white-space: pre-wrap;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -819,7 +808,7 @@
   </header>
 
   <div class="dnd-banner" id="dndBanner">
-    <span>🔕 Ne zavarjanak (DND) mód bekapcsolva</span>
+    <span id="dndBannerText">🔕 Ne zavarjanak (DND) mód bekapcsolva</span>
     <button id="disableDndBtn">Kikapcsol</button>
   </div>
 
@@ -848,19 +837,141 @@
   darkMediaQuery.addEventListener("change", e => applyDeviceTheme(e.matches));
 
   // =========================================================================
-  // 1. NE ZAVARJANAK (DND) GOMBLOGIKA + OPCIONÁLIS SHORTCUT INDÍTÁS
+  // 1. URL PARAMÉTEREK BEOLVASÁSA (?data=..., ?dnd=...) + LOCALSTORAGE
   // =========================================================================
-  // Ha szeretnéd, hogy a DND gomb az iOS Shortcut "Ne zavarjanak" parancsát is hívja,
-  // írd be ide a parancsod nevét (pl. "DND Toggle"), üresen hagyva csak az oldal DND állapotát váltja.
+  const params = new URLSearchParams(window.location.search);
+  const rawDataParam = params.get("data");
+  let loadedFromUrl = false;
+
+  let parsedInput = {
+    alarmsRaw: "",
+    eventsRaw: "",
+    gymRaw: "",
+    dndRaw: params.get("dnd") !== null ? params.get("dnd") : null
+  };
+
+  if (rawDataParam) {
+    loadedFromUrl = true;
+    localStorage.setItem("last_shortcut_data", rawDataParam);
+    parseCombinedData(rawDataParam, parsedInput);
+  } else if (params.get("alarms") || params.get("events") || params.get("gym")) {
+    loadedFromUrl = true;
+    parsedInput.alarmsRaw = params.get("alarms") || "";
+    parsedInput.eventsRaw = params.get("events") || "";
+    parsedInput.gymRaw = params.get("gym") || "";
+    localStorage.setItem("last_shortcut_params", JSON.stringify(parsedInput));
+  } else {
+    const savedData = localStorage.getItem("last_shortcut_data");
+    const savedParams = localStorage.getItem("last_shortcut_params");
+    if (savedData) {
+      parseCombinedData(savedData, parsedInput);
+    } else if (savedParams) {
+      Object.assign(parsedInput, JSON.parse(savedParams));
+    }
+  }
+
+  function parseCombinedData(raw, target) {
+    const trimmed = raw.trim();
+    if (trimmed.startsWith("{")) {
+      try {
+        const obj = JSON.parse(trimmed);
+        target.alarmsRaw = obj.alarms || obj.jelz || obj.ebresztes || "";
+        target.eventsRaw = obj.events || obj.napt || obj.naptar || "";
+        target.gymRaw = obj.gym || obj.jegyzet || "";
+        if (target.dndRaw === null && obj.dnd !== undefined) target.dndRaw = String(obj.dnd);
+        return;
+      } catch (e) {}
+    }
+
+    if (trimmed.includes("|||")) {
+      const parts = trimmed.split("|||").map(s => s.trim());
+      target.alarmsRaw = parts[0] || "";
+      target.eventsRaw = parts[1] || "";
+      target.gymRaw = parts[2] || "";
+      if (target.dndRaw === null && parts.length >= 4) {
+        target.dndRaw = parts[3];
+      }
+      return;
+    }
+
+    if (trimmed.includes("---")) {
+      const alarmMatch = trimmed.match(/---ALARMS?---\s*([\s\S]*?)(?=---[A-Z]+---|$)/i);
+      const eventMatch = trimmed.match(/---EVENTS?---\s*([\s\S]*?)(?=---[A-Z]+---|$)/i);
+      const gymMatch = trimmed.match(/---GYM---\s*([\s\S]*?)(?=---[A-Z]+---|$)/i);
+      const dndMatch = trimmed.match(/---DND---\s*([\s\S]*?)(?=---[A-Z]+---|$)/i);
+      if (alarmMatch) target.alarmsRaw = alarmMatch[1].trim();
+      if (eventMatch) target.eventsRaw = eventMatch[1].trim();
+      if (gymMatch) target.gymRaw = gymMatch[1].trim();
+      if (target.dndRaw === null && dndMatch) target.dndRaw = dndMatch[1].trim();
+      return;
+    }
+
+    const aSec = trimmed.match(/1\.\s*Ébresztés:\s*([\s\S]*?)(?=\n\s*(?:Státuszjelek:|2\.\s*Naptár))/i);
+    const eSec = trimmed.match(/2\.\s*Naptáresemények:\s*([\s\S]*?)(?=\n\s*(?:Formátum:|3\.\s*Tanórák))/i);
+    const gSec = trimmed.match(/5\.\s*GYM:[\s\S]*?listáról\s*([\s\S]*?)(?=\n\s*(?:🟢|Ezek alapján|Egyéb adatok|$))/i);
+    if (aSec || eSec || gSec) {
+      if (aSec) target.alarmsRaw = aSec[1].trim();
+      if (eSec) target.eventsRaw = eSec[1].trim();
+      if (gSec) target.gymRaw = gSec[1].trim();
+    } else {
+      target.gymRaw = trimmed;
+    }
+  }
+
+  // =========================================================================
+  // 2. NE ZAVARJANAK (DND) ÁLLAPOT ÉRTELMEZÉSE BETÖLTÉSKOR ÉS KAPCSOLÁSA
+  // =========================================================================
   const SHORTCUT_DND_NAME = "DND Kapcsoló";
 
-  let dndEnabled = localStorage.getItem("summary_dnd_active") === "true";
+  function parseInitialDndState(rawDnd) {
+    if (rawDnd === null || rawDnd === undefined) {
+      return {
+        enabled: localStorage.getItem("summary_dnd_active") === "true",
+        focusName: ""
+      };
+    }
+    const clean = String(rawDnd).trim();
+    const lower = clean.toLowerCase();
+
+    // Ha az iOS "Jelenlegi fókusz" üres szöveget küld (nincs aktív fókusz), vagy explicit "0"/"false"/"nem"/"off"
+    if (
+      clean === "" ||
+      lower === "0" ||
+      lower === "false" ||
+      lower === "nem" ||
+      lower === "no" ||
+      lower === "off" ||
+      lower === "kikapcsolva" ||
+      lower === "nincs" ||
+      lower === "none"
+    ) {
+      return { enabled: false, focusName: "" };
+    }
+
+    // Ha explicit "1"/"true"/"igen"/"on" vagy egy konkrét fókusz neve érkezett (pl. "Ne zavarjanak", "Alvás", "Do Not Disturb")
+    const isGenericBool = /^(1|true|igen|yes|on|bekapcsolva)$/i.test(clean);
+    return {
+      enabled: true,
+      focusName: isGenericBool ? "" : clean
+    };
+  }
+
+  const initialDnd = parseInitialDndState(parsedInput.dndRaw);
+  let dndEnabled = initialDnd.enabled;
+  let activeFocusName = initialDnd.focusName;
+  localStorage.setItem("summary_dnd_active", String(dndEnabled));
 
   function syncDndUi() {
     const btn = document.getElementById("dndBtn");
     const banner = document.getElementById("dndBanner");
+    const bannerText = document.getElementById("dndBannerText");
     if (btn) btn.classList.toggle("dnd-on", dndEnabled);
     if (banner) banner.classList.toggle("visible", dndEnabled);
+    if (bannerText) {
+      bannerText.textContent = activeFocusName
+        ? `🔕 Aktív fókusz: ${activeFocusName}`
+        : `🔕 Ne zavarjanak (DND) mód bekapcsolva`;
+    }
   }
 
   function showToast(msg) {
@@ -872,6 +983,7 @@
 
   function toggleDnd(forceState) {
     dndEnabled = typeof forceState === "boolean" ? forceState : !dndEnabled;
+    if (!dndEnabled) activeFocusName = "";
     localStorage.setItem("summary_dnd_active", String(dndEnabled));
     syncDndUi();
 
@@ -887,7 +999,7 @@
   syncDndUi();
 
   // =========================================================================
-  // 2. PWA MANIFEST & SERVICE WORKER DINAMIKUS REGISZTRÁCIÓ
+  // 3. PWA MANIFEST & SERVICE WORKER DINAMIKUS REGISZTRÁCIÓ
   // =========================================================================
   const manifest = {
     name: "Holnapi összefoglaló",
@@ -921,7 +1033,7 @@
   }
 
   // =========================================================================
-  // 3. DÁTUM LOGIKA (ÉJFÉL UTÁN PÁR ÓRÁVAL ESETÉN MAI NAP, EGYÉBKÉNT HOLNAPI)
+  // 4. DÁTUM LOGIKA (ÉJFÉL UTÁN PÁR ÓRÁVAL ESETÉN MAI NAP, EGYÉBKÉNT HOLNAPI)
   // =========================================================================
   const now = new Date();
   const isAfterMidnight = now.getHours() < 5;
@@ -945,81 +1057,6 @@
     `${targetDate.getFullYear()}. ${HU_MONTHS[targetDate.getMonth()]} ${targetDate.getDate()}. • ${targetDayName}`;
   document.getElementById("pageTitle").textContent =
     isAfterMidnight ? "Mai összefoglaló" : "Holnapi összefoglaló";
-
-  // =========================================================================
-  // 4. URL PARAMÉTEREK BEOLVASÁSA (?data=... + LOCALSTORAGE)
-  // =========================================================================
-  const params = new URLSearchParams(window.location.search);
-  const rawDataParam = params.get("data");
-  let loadedFromUrl = false;
-
-  let parsedInput = {
-    alarmsRaw: "",
-    eventsRaw: "",
-    gymRaw: ""
-  };
-
-  if (rawDataParam) {
-    loadedFromUrl = true;
-    localStorage.setItem("last_shortcut_data", rawDataParam);
-    parseCombinedData(rawDataParam, parsedInput);
-  } else if (params.get("alarms") || params.get("events") || params.get("gym")) {
-    loadedFromUrl = true;
-    parsedInput.alarmsRaw = params.get("alarms") || "";
-    parsedInput.eventsRaw = params.get("events") || "";
-    parsedInput.gymRaw = params.get("gym") || "";
-    localStorage.setItem("last_shortcut_params", JSON.stringify(parsedInput));
-  } else {
-    const savedData = localStorage.getItem("last_shortcut_data");
-    const savedParams = localStorage.getItem("last_shortcut_params");
-    if (savedData) {
-      parseCombinedData(savedData, parsedInput);
-    } else if (savedParams) {
-      Object.assign(parsedInput, JSON.parse(savedParams));
-    }
-  }
-
-  function parseCombinedData(raw, target) {
-    const trimmed = raw.trim();
-    if (trimmed.startsWith("{")) {
-      try {
-        const obj = JSON.parse(trimmed);
-        target.alarmsRaw = obj.alarms || obj.jelz || obj.ebresztes || "";
-        target.eventsRaw = obj.events || obj.napt || obj.naptar || "";
-        target.gymRaw = obj.gym || obj.jegyzet || "";
-        return;
-      } catch (e) {}
-    }
-
-    if (trimmed.includes("|||")) {
-      const parts = trimmed.split("|||").map(s => s.trim());
-      target.alarmsRaw = parts[0] || "";
-      target.eventsRaw = parts[1] || "";
-      target.gymRaw = parts[2] || "";
-      return;
-    }
-
-    if (trimmed.includes("---")) {
-      const alarmMatch = trimmed.match(/---ALARMS?---\s*([\s\S]*?)(?=---[A-Z]+---|$)/i);
-      const eventMatch = trimmed.match(/---EVENTS?---\s*([\s\S]*?)(?=---[A-Z]+---|$)/i);
-      const gymMatch = trimmed.match(/---GYM---\s*([\s\S]*?)(?=---[A-Z]+---|$)/i);
-      if (alarmMatch) target.alarmsRaw = alarmMatch[1].trim();
-      if (eventMatch) target.eventsRaw = eventMatch[1].trim();
-      if (gymMatch) target.gymRaw = gymMatch[1].trim();
-      return;
-    }
-
-    const aSec = trimmed.match(/1\.\s*Ébresztés:\s*([\s\S]*?)(?=\n\s*(?:Státuszjelek:|2\.\s*Naptár))/i);
-    const eSec = trimmed.match(/2\.\s*Naptáresemények:\s*([\s\S]*?)(?=\n\s*(?:Formátum:|3\.\s*Tanórák))/i);
-    const gSec = trimmed.match(/5\.\s*GYM:[\s\S]*?listáról\s*([\s\S]*?)(?=\n\s*(?:🟢|Ezek alapján|Egyéb adatok|$))/i);
-    if (aSec || eSec || gSec) {
-      if (aSec) target.alarmsRaw = aSec[1].trim();
-      if (eSec) target.eventsRaw = eSec[1].trim();
-      if (gSec) target.gymRaw = gSec[1].trim();
-    } else {
-      target.gymRaw = trimmed;
-    }
-  }
 
   // =========================================================================
   // 5. ÉBRESZTÉS FELDOLGOZÁSA (7 IDŐPONT H-V + 7 IGEN/NEM ÁLLAPOT)
