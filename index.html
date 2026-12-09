@@ -58,13 +58,13 @@
       --purple: #af52de;
       --green: #248a3d;
       --yellow: #b25000;
-      --orange: #c93400;
+      --orange: #ff9500;
       --red: #d70015;
       --cyan: #007aff;
       --dnd-color: #8944ab;
     }
 
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
@@ -628,7 +628,7 @@
       margin-top: 2px;
     }
 
-    /* HETI NÉZET - EGYSÉGES MAGASSÁGÚ KÁRTYA */
+    /* HETI NÉZET - 100%-BAN AZONOS NAPMÉRETEK */
     .week-box {
       background: var(--week-box-bg);
       border: 1px solid var(--subtle-border);
@@ -656,7 +656,7 @@
 
     .week-pills-grid {
       display: grid;
-      grid-template-columns: repeat(7, 1fr);
+      grid-template-columns: repeat(7, minmax(0, 1fr));
       gap: 5px;
       align-items: center;
     }
@@ -671,8 +671,8 @@
       padding: 8px 1px 7px;
       border-radius: 16px;
       background: rgba(255, 255, 255, 0.03);
-      border: 1px solid transparent;
-      transition: border-color 0.2s ease, background-color 0.2s ease;
+      border: 1.5px solid transparent;
+      position: relative;
     }
 
     body.light-mode .day-pill {
@@ -684,6 +684,10 @@
       font-weight: 700;
       color: var(--text-secondary);
       line-height: 1;
+      height: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .day-circle {
@@ -698,6 +702,7 @@
       font-variant-numeric: tabular-nums;
       background: rgba(255, 255, 255, 0.06);
       color: var(--text-muted);
+      border: 1.5px solid transparent;
       flex-shrink: 0;
     }
 
@@ -722,6 +727,7 @@
 
     .day-pill.done .day-circle {
       background: var(--accent);
+      border-color: var(--accent);
       color: #ffffff;
     }
 
@@ -738,7 +744,7 @@
       justify-content: center;
     }
 
-    /* Finomabb jelölés a "ma" napra, ha holnapi nézetben is megjelenik */
+    /* MAI NAP JELÖLÉS (marad a szaggatott stílus) */
     .day-pill.anchor-today {
       background: var(--card-solid);
       border: 1.5px dashed var(--text-secondary);
@@ -746,48 +752,53 @@
 
     .day-pill.anchor-today .day-pill-name {
       color: var(--text);
-      font-weight: 700;
+      font-weight: 800;
     }
 
     .day-pill.anchor-today .day-circle {
       background: transparent;
       border: 1.5px dashed var(--text-secondary);
       color: var(--text);
+      font-weight: 800;
+    }
+
+    .day-pill.anchor-today.done {
+      border: 1.5px dashed var(--accent);
     }
 
     .day-pill.anchor-today.done .day-circle {
       background: var(--accent);
-      border: none;
+      border: 1.5px solid var(--accent);
       color: #ffffff;
     }
 
-    /* Határozottabb kijelölés az aktív cél-napra (ma a "Mai nap" módban, holnap a "Holnapi nap" módban) */
-    .day-pill.target-day {
-      background: var(--card-solid);
-      border: 2px solid var(--text);
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+    /* HOLNAPI NAP JELÖLÉS (narancssárga keretek) */
+    .day-pill.target-tomorrow {
+      background: rgba(255, 159, 10, 0.08);
+      border: 1.5px solid var(--orange);
+      box-shadow: 0 0 0 1px rgba(255, 159, 10, 0.18);
     }
 
-    .day-pill.target-day .day-pill-name {
-      color: var(--text);
+    body.light-mode .day-pill.target-tomorrow {
+      background: rgba(255, 149, 0, 0.08);
+      box-shadow: 0 0 0 1px rgba(255, 149, 0, 0.16);
+    }
+
+    .day-pill.target-tomorrow .day-pill-name {
+      color: var(--orange);
       font-weight: 800;
     }
 
-    .day-pill.target-day .day-circle {
+    .day-pill.target-tomorrow .day-circle {
       background: transparent;
-      border: 2px solid var(--text);
+      border: 1.5px solid var(--orange);
       color: var(--text);
       font-weight: 800;
     }
 
-    .day-pill.target-day.done {
-      border-color: var(--accent);
-      box-shadow: 0 3px 10px rgba(10, 132, 255, 0.2);
-    }
-
-    .day-pill.target-day.done .day-circle {
+    .day-pill.target-tomorrow.done .day-circle {
       background: var(--accent);
-      border: 2px solid var(--accent);
+      border: 1.5px solid var(--orange);
       color: #ffffff;
     }
 
@@ -1516,11 +1527,10 @@
 
       let highlightCls = "";
       if (viewMode === "today") {
-        if (isTodayAnchor) highlightCls = "target-day";
+        if (isTodayAnchor) highlightCls = "anchor-today";
       } else {
-        // Holnapi nézet: a holnap határozottabb jelölést, a ma finomabb jelölést kap
-        if (isTargetDay && !isTodayAnchor) highlightCls = "target-day";
-        else if (isTodayAnchor) highlightCls = "anchor-today";
+        if (isTodayAnchor) highlightCls = "anchor-today";
+        else if (isTargetDay) highlightCls = "target-tomorrow";
       }
 
       if (slotType) {
