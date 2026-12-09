@@ -179,12 +179,6 @@
       stroke-linejoin: round;
     }
 
-    .icon-btn.active {
-      background: rgba(10, 132, 255, 0.2);
-      border-color: rgba(10, 132, 255, 0.45);
-      color: var(--cyan);
-    }
-
     .icon-btn.dnd-btn.dnd-on {
       background: rgba(191, 90, 242, 0.22);
       border-color: rgba(191, 90, 242, 0.55);
@@ -197,7 +191,6 @@
       opacity: 0.8;
     }
 
-    /* Mai / Holnapi váltósáv */
     .mode-switcher-bar {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -568,7 +561,6 @@
       gap: 8px;
     }
 
-    /* GYM kördiagramok */
     .gym-rings-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -636,7 +628,6 @@
       margin-top: 2px;
     }
 
-    /* HETI NÉZET - KÉP SZERINTI LETISZTULT KÁRTYA */
     .week-box {
       background: var(--week-box-bg);
       border: 1px solid var(--subtle-border);
@@ -815,24 +806,6 @@
       justify-content: center;
     }
 
-    .raw-output {
-      white-space: pre-wrap;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 13px;
-      line-height: 1.55;
-      color: var(--text);
-      background: var(--card-solid);
-      padding: 16px;
-      border-radius: 18px;
-      border: 1px solid var(--card-border);
-      display: none;
-      margin-top: 12px;
-    }
-
-    .raw-output.visible {
-      display: block;
-    }
-
     .status-banner {
       font-size: 11px;
       color: var(--text-muted);
@@ -876,12 +849,6 @@
       <button class="icon-btn dnd-btn" id="dndBtn" title="Ne zavarjanak (DND)" aria-label="Ne zavarjanak">
         <svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
-      <button class="icon-btn" id="toggleRawBtn" title="Szöveges formátum" aria-label="Szöveges formátum">
-        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-      </button>
-      <button class="icon-btn" id="copyBtn" title="Másolás vágólapra" aria-label="Másolás vágólapra">
-        <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-      </button>
     </div>
   </header>
 
@@ -897,9 +864,8 @@
 
   <main id="appContainer"></main>
 
-  <pre class="raw-output" id="rawTextBox"></pre>
   <div class="status-banner" id="sourceStatus"></div>
-  <div class="toast" id="toast">Másolva a vágólapra!</div>
+  <div class="toast" id="toast">Frissítve!</div>
 
 <script>
 (() => {
@@ -1141,8 +1107,6 @@
     return { timeVal, enabledVal };
   }
 
-  // Ha éjfél után vagyunk, megvizsgáljuk a tegnapi napra eső ébresztőt:
-  // ha aktív, az ébresztés idejéig; ha inaktív/nincs, 6:00-ig "még tegnap van".
   function computeEffectiveNow() {
     if (realNow.getHours() >= 12) return new Date(realNow);
 
@@ -1172,8 +1136,6 @@
   const effectiveNow = computeEffectiveNow();
   const isTreatedAsYesterday = effectiveNow.getDate() !== realNow.getDate();
 
-  // Alapértelmezett nézet: "tomorrow" (a szokásos esti összefoglaló a következő napra),
-  // de a gombbal szabadon váltható "today" (az aktuális effektív napra) és "tomorrow" között.
   let viewMode = "tomorrow"; // "today" | "tomorrow"
 
   function getTargetContext() {
@@ -1185,7 +1147,6 @@
       targetDate.setDate(targetDate.getDate() + 1);
     }
 
-    // Vasárnapi heti összesítő akkor aktív, ha a hét zárónapjára (vasárnapra) nézünk
     const isSundayRun = targetDate.getDay() === 0;
     const targetDayIndex = targetDate.getDay();
     const targetDayName = HU_DAYS[targetDayIndex];
@@ -1194,7 +1155,7 @@
   }
 
   // =========================================================================
-  // 5. ÉBRESZTÉS FELDOLGOZÁSA
+  // 5. ÉBRESZTÉS FELDOLGOZÁSA (MÚLTBELI ÉBRESZTÉS KEZELÉSÉVEL)
   // =========================================================================
   function processAlarm(alarmsRaw, ctx) {
     const { timeVal, enabledVal } = extractAlarmForDayIndex(alarmsRaw, ctx.targetDayIndex);
@@ -1208,7 +1169,8 @@
         statusLabel: "Kikapcsolva",
         chipClass: "chip-neutral",
         totalMins: 0,
-        active: false
+        active: false,
+        isPast: false
       };
     }
 
@@ -1216,9 +1178,24 @@
     const alarmDate = new Date(ctx.targetDate);
     alarmDate.setHours(hh, mm, 0, 0);
 
-    const referenceNow = viewMode === "today" ? realNow : effectiveNow;
-    let diffMs = alarmDate.getTime() - referenceNow.getTime();
-    if (diffMs < 0) diffMs = 0;
+    const diffMs = alarmDate.getTime() - realNow.getTime();
+
+    if (diffMs < 0) {
+      const elapsedMins = Math.floor(Math.abs(diffMs) / 60000);
+      const elapsedH = Math.floor(elapsedMins / 60);
+      const elapsedM = elapsedMins % 60;
+
+      return {
+        timeStr: timeVal,
+        diffText: `${elapsedH} ó ${elapsedM} p ezelőtt`,
+        statusEmoji: "⏰",
+        statusLabel: "Elmúlt",
+        chipClass: "chip-neutral",
+        totalMins: 0,
+        active: true,
+        isPast: true
+      };
+    }
 
     const totalMins = Math.floor(diffMs / 60000);
     const diffH = Math.floor(totalMins / 60);
@@ -1249,33 +1226,65 @@
       chipClass,
       barColor,
       totalMins,
-      active: true
+      active: true,
+      isPast: false
     };
   }
 
   // =========================================================================
-  // 6. NAPTÁRESEMÉNYEK FELDOLGOZÁSA
+  // 6. DÁTUMPARSING
   // =========================================================================
   function parseHuDate(str, defaultYear) {
     if (!str) return null;
     const clean = str.trim();
-    let m = clean.match(/(\d{4})[-.]\s*(\d{1,2})[-.]\s*(\d{1,2})\.?(?:[T\s]+(\d{1,2})[:.](\d{2}))?/);
+
+    const monthsMap = {
+      jan: 0, janu: 0, janua: 0,
+      feb: 1, febr: 1, febru: 1,
+      már: 2, márc: 2, mar: 2, marc: 2,
+      ápr: 3, apr: 3, apri: 3,
+      máj: 4, maj: 4, maju: 4,
+      jún: 5, jun: 5, juni: 5,
+      júl: 6, jul: 6, juli: 6,
+      aug: 7, augu: 7,
+      sze: 8, szept: 8, scep: 8,
+      okt: 9, okto: 9,
+      nov: 10, nove: 10,
+      dec: 11, dece: 11
+    };
+
+    function resolveMonth(token) {
+      const k = token.toLowerCase().replace(/[^a-záéíóöőúüű]/g, "");
+      if (monthsMap[k] !== undefined) return monthsMap[k];
+      for (const len of [5, 4, 3]) {
+        const sub = k.slice(0, len);
+        if (monthsMap[sub] !== undefined) return monthsMap[sub];
+      }
+      return undefined;
+    }
+
+    let m = clean.match(/(\d{4})\.?\s+([a-záéíóöőúüű]{3,10})\.?\s*(\d{1,2})\.?(?:\s*,?\s*(\d{1,2})[:.](\d{2}))?/i);
+    if (m) {
+      const monthIdx = resolveMonth(m[2]);
+      if (monthIdx !== undefined) {
+        return new Date(Number(m[1]), monthIdx, Number(m[3]), Number(m[4] || 0), Number(m[5] || 0));
+      }
+    }
+
+    m = clean.match(/(\d{4})[-.]\s*(\d{1,2})[-.]\s*(\d{1,2})\.?(?:[T\s]+(\d{1,2})[:.](\d{2}))?/);
     if (m) {
       return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] || 0), Number(m[5] || 0));
     }
-    const monthsMap = {
-      jan: 0, feb: 1, febr: 1, már: 2, márc: 2, ápr: 3, máj: 4, jún: 5,
-      júl: 6, aug: 7, sze: 8, szept: 8, okt: 9, nov: 10, dec: 11
-    };
-    m = clean.match(/(?:(\d{4})\.?\s*)?([a-záéíóöőúüű]{3,5})\.?\s*(\d{1,2})\.?(?:\s*,?\s*(\d{1,2})[:.](\d{2}))?/i);
+
+    m = clean.match(/(?:(\d{4})\.?\s*)?([a-záéíóöőúüű]{3,10})\.?\s*(\d{1,2})\.?(?:\s*,?\s*(\d{1,2})[:.](\d{2}))?/i);
     if (m) {
-      const mKey = m[2].toLowerCase().slice(0, 4);
-      const monthIdx = monthsMap[mKey] ?? monthsMap[mKey.slice(0, 3)];
+      const monthIdx = resolveMonth(m[2]);
       if (monthIdx !== undefined) {
         const yr = m[1] ? Number(m[1]) : (defaultYear || effectiveNow.getFullYear());
         return new Date(yr, monthIdx, Number(m[3]), Number(m[4] || 0), Number(m[5] || 0));
       }
     }
+
     const native = new Date(clean);
     return isNaN(native.getTime()) ? null : native;
   }
@@ -1383,7 +1392,7 @@
   }
 
   // =========================================================================
-  // 8. GYM LOGIKA & KÉP SZERINTI HETI NÉZET
+  // 8. GYM LOGIKA & HETI NÉZET
   // =========================================================================
   function processGym(gymRaw, ctx) {
     const lines = (gymRaw || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
@@ -1403,16 +1412,18 @@
 
     const weekSlots = Array(7).fill(null);
 
-    const hasDates = recentLines.some(l => /\d{4}[-.]\d{1,2}[-.]\d{1,2}|hétfő|kedd|szerda|csütörtök|péntek|szombat|vasárnap/i.test(l));
+    const hasDates = recentLines.some(l =>
+      /\d{4}[-.]\s*\d{1,2}[-.]\s*\d{1,2}|\d{4}\.?\s*[a-záéíóöőúüű]{3,10}\.?\s*\d{1,2}|hétfő|kedd|szerda|csütörtök|péntek|szombat|vasárnap/i.test(l)
+    );
 
     if (hasDates) {
       for (const line of recentLines) {
         const lower = line.toLowerCase();
         let type = null;
-        if (lower.includes("push")) type = "push";
-        else if (lower.includes("pull")) type = "pull";
-        else if (lower.includes("leg")) type = "leg";
-        else if (lower.includes("rest")) type = "rest";
+        if (/\bpush\b/i.test(lower)) type = "push";
+        else if (/\bpull\b/i.test(lower)) type = "pull";
+        else if (/\bleg(s)?\b/i.test(lower)) type = "leg";
+        else if (/\brest\b/i.test(lower)) type = "rest";
 
         const d = parseHuDate(line, ctx.baseDay.getFullYear());
         if (d) {
@@ -1435,9 +1446,9 @@
       relevant.forEach((line, idx) => {
         const lower = line.toLowerCase();
         let type = null;
-        if (lower.includes("push")) type = "push";
-        else if (lower.includes("pull")) type = "pull";
-        else if (lower.includes("leg")) type = "leg";
+        if (/\bpush\b/i.test(lower)) type = "push";
+        else if (/\bpull\b/i.test(lower)) type = "pull";
+        else if (/\bleg(s)?\b/i.test(lower)) type = "leg";
         weekSlots[offset + idx] = type;
       });
     }
@@ -1456,7 +1467,6 @@
     const pullNeeded = Math.max(0, 2 - pullDone);
 
     const SHORT_DAYS = ["H", "K", "Sze", "Cs", "P", "Szo", "V"];
-    const symbols = [];
     const dayCards = [];
 
     for (let i = 0; i < 7; i++) {
@@ -1470,8 +1480,6 @@
       const isFuture = i > todayMonIdx;
 
       if (slotType) {
-        // Leedzett nap (akár múltbeli, akár mai)
-        symbols.push(isCurrent ? "🔷" : "🟦");
         dayCards.push({
           label: SHORT_DAYS[i],
           circleContent: "✓",
@@ -1479,7 +1487,6 @@
           cls: isCurrent ? "done current" : "done"
         });
       } else if (isPast) {
-        symbols.push("__");
         dayCards.push({
           label: SHORT_DAYS[i],
           circleContent: "—",
@@ -1487,7 +1494,6 @@
           cls: ""
         });
       } else if (isCurrent) {
-        symbols.push("◻️");
         dayCards.push({
           label: SHORT_DAYS[i],
           circleContent: String(dayNumber),
@@ -1495,7 +1501,6 @@
           cls: "current"
         });
       } else {
-        symbols.push(i === todayMonIdx + 1 && !ctx.isSundayRun ? "🔜" : "❔");
         dayCards.push({
           label: SHORT_DAYS[i],
           circleContent: String(dayNumber),
@@ -1504,17 +1509,6 @@
         });
       }
     }
-
-    const formatReqLine = (done, req, name) => {
-      if (done === 0) return `🔴 ${req} ${name} szükséges`;
-      if (req > 0) return `🟡 ${done} ${name} kész, ${req} szükséges`;
-      return `🟢 ${done} ${name} kész`;
-    };
-    const pushLine = formatReqLine(pushDone, pushNeeded, "push day");
-    const pullLine = formatReqLine(pullDone, pullNeeded, "pull day");
-    const legLine = legDone === 0
-      ? `⚪️ 1 leg day opcionális`
-      : `🟢 ${legDone} leg day kész`;
 
     const isWeekSuccess = (pushDone >= 2 && pullDone >= 2);
 
@@ -1554,10 +1548,6 @@
       pullDone, pullNeeded,
       legDone,
       totalDone,
-      pushLine,
-      pullLine,
-      legLine,
-      weekView: symbols.join(""),
       dayCards,
       recommendation,
       isWeekSuccess
@@ -1659,7 +1649,6 @@
       return {
         emoji,
         descText,
-        headline: `${emoji} ${descText}`,
         maxTemp: Math.round(maxTemp),
         maxTime,
         minTemp: Math.round(minTemp),
@@ -1673,7 +1662,6 @@
       return {
         emoji: "🌥️",
         descText: "Időjárás adat nem elérhető",
-        headline: "🌥️ Időjárás adat nem elérhető (offline)",
         maxTemp: "-",
         maxTime: "--:--",
         minTemp: "-",
@@ -1714,7 +1702,7 @@
   }
 
   // =========================================================================
-  // 11. RENDERELÉS ÉS SZÖVEGES KIMENET ÖSSZEÁLLÍTÁSA
+  // 11. RENDERELÉS
   // =========================================================================
   let cachedLocation = null;
 
@@ -1742,41 +1730,8 @@
     }
     const weather = await fetchWeather(cachedLocation, ctx);
 
-    const dayPrefix = viewMode === "today" ? "Ma" : "Holnap";
-
-    const alarmLine = alarm.active
-      ? `⏰ Ébresztés: ${alarm.timeStr} - ${alarm.diffText} ${alarm.statusEmoji}`
-      : `⏰ Ébresztés: nincs`;
-
-    let eventBlock = "";
-    if (events.length === 0) {
-      eventBlock = `📆 Nincsenek események`;
-    } else {
-      eventBlock = `📆 Események: ${dayPrefix} ${events.length} eseményed lesz:\n\n` +
-        events.map(e => `● ${e.raw}`).join("\n");
-    }
-
-    const schoolLine = schedule.hasSchool
-      ? `📚 Órák: ${dayPrefix} ${schedule.rawType} napod és ${schedule.rawCount} órád lesz`
-      : `📚 Órák: ${dayPrefix} nincsenek tanórák`;
-
-    let weatherBlock = `🌡️ Időjárás:\n${weather.headline}\n🔺 Legmagasabb hőm. (${weather.maxTime}): ${weather.maxTemp} ℃\n🔻 Legalacsonyabb hőm. (${weather.minTime}): ${weather.minTemp} ℃\n🌅 Napkelte: ${weather.sunrise} Napnyugta: ${weather.sunset}`;
-    if (weather.warning) {
-      weatherBlock += `\n${weather.warning}`;
-    }
-
-    let gymBlock = "";
-    if (ctx.isSundayRun) {
-      const sundayStatus = gym.isWeekSuccess ? "🟢 sikeres hét" : "🔴 hiányos hét";
-      gymBlock = `🏋️ GYM:\n\n📆Heti nézet:\n${gym.weekView}\n${sundayStatus}`;
-    } else {
-      gymBlock = `🏋️ GYM:\n\n${gym.pushLine}\n${gym.pullLine}\n${gym.legLine}\n\n🏋️📆Heti nézet:\n${gym.weekView}\n\n🏋️💡Ajánlat: ${gym.recommendation} day`;
-    }
-
-    const fullText = [alarmLine, eventBlock, schoolLine, weatherBlock, gymBlock].join("\n\n");
-    document.getElementById("rawTextBox").textContent = fullText;
-
-    const sleepPct = alarm.active ? Math.min(100, Math.round((alarm.totalMins / (9 * 60)) * 100)) : 0;
+    const dayPrefix = viewMode === "today" ? "Mai" : "Holnapi";
+    const sleepPct = (alarm.active && !alarm.isPast) ? Math.min(100, Math.round((alarm.totalMins / (9 * 60)) * 100)) : 0;
 
     const container = document.getElementById("appContainer");
     container.innerHTML = `
@@ -1792,7 +1747,7 @@
           <div class="alarm-time ${alarm.active ? "" : "off"}">${alarm.active ? alarm.timeStr : "Nincs beállítva"}</div>
           <div class="alarm-countdown">${alarm.diffText}</div>
         </div>
-        ${alarm.active ? `
+        ${(alarm.active && !alarm.isPast) ? `
           <div class="sleep-bar-wrap">
             <div class="sleep-bar-track">
               <div class="sleep-bar-fill" style="width:${sleepPct}%; background:${alarm.barColor};"></div>
@@ -1924,7 +1879,7 @@
             </div>`
           : `<div class="gym-banner recommend">
               <div>
-                <span class="rec-tag">💡 ${dayPrefix === "Ma" ? "Mai" : "Holnapi"} edzésajánlat</span>
+                <span class="rec-tag">💡 ${dayPrefix} edzésajánlat</span>
                 <span class="rec-value">${gym.recommendation} day</span>
               </div>
               <span style="font-size:24px;">${gym.recommendation === "Rest" ? "🧘‍♂️" : "🔥"}</span>
@@ -1951,20 +1906,6 @@
     document.getElementById("tabTomorrowBtn").onclick = () => {
       viewMode = "tomorrow";
       renderApp();
-    };
-
-    const toggleBtn = document.getElementById("toggleRawBtn");
-    toggleBtn.onclick = () => {
-      const box = document.getElementById("rawTextBox");
-      box.classList.toggle("visible");
-      toggleBtn.classList.toggle("active");
-    };
-
-    document.getElementById("copyBtn").onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(fullText);
-        showToast("Másolva a vágólapra!");
-      } catch (e) {}
     };
   }
 
