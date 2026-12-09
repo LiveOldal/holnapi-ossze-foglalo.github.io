@@ -307,7 +307,7 @@
 <script>
 (() => {
   // =========================================================================
-  // 1. PWA MANIFEST & SERVICE WORKER DINAMIKUS REGISZTRÁCIÓ (1 FÁJLOS HOSTING)
+  // 1. PWA MANIFEST & SERVICE WORKER DINAMIKUS REGISZTRÁCIÓ
   // =========================================================================
   const manifest = {
     name: "Holnapi összefoglaló",
@@ -358,7 +358,7 @@
   const HU_DAYS = ["Vasárnap", "Hétfő", "Kedd", "Szerda", "Csütörtök", "Péntek", "Szombat"];
   const HU_MONTHS = ["jan.", "febr.", "márc.", "ápr.", "máj.", "jún.", "júl.", "aug.", "szept.", "okt.", "nov.", "dec."];
 
-  const targetDayIndex = targetDate.getDay();
+  const targetDayIndex = targetDate.getDay(); // 0 = Vasárnap, 1 = Hétfő ... 6 = Szombat
   const targetDayName = HU_DAYS[targetDayIndex];
 
   document.getElementById("targetDateBadge").textContent =
@@ -367,7 +367,7 @@
     isAfterMidnight ? "Mai összefoglaló" : "Holnapi összefoglaló";
 
   // =========================================================================
-  // 3. URL PARAMÉTEREK BEOLVASÁSA (?data=... VAGY KÜLÖN PARAMÉTEREK + LOCALSTORAGE)
+  // 3. URL PARAMÉTEREK BEOLVASÁSA (?data=... + LOCALSTORAGE)
   // =========================================================================
   const params = new URLSearchParams(window.location.search);
   const rawDataParam = params.get("data");
@@ -442,46 +442,48 @@
   }
 
   // =========================================================================
-  // 4. ÉBRESZTÉS FELDOLGOZÁSA
+  // 4. ÉBRESZTÉS FELDOLGOZÁSA (7 IDŐPONT H-V + 7 IGEN/NEM ÁLLAPOT)
   // =========================================================================
   function processAlarm(alarmsRaw) {
     if (!alarmsRaw) {
       return { timeStr: "nincs", diffText: "", statusEmoji: "⚪️", active: false };
     }
 
-    const lines = alarmsRaw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    // Kigyűjtjük az összes időpontot (pl. 6:40, 08:27) és külön az összes Igen/Nem értéket
+    const times = [...alarmsRaw.matchAll(/\b(\d{1,2})[:.](\d{2})\b/g)]
+      .map(m => `${m[1].padStart(2, "0")}:${m[2]}`);
+
+    const states = [...alarmsRaw.matchAll(/\b(igen|nem|true|false|yes|no)\b/gi)]
+      .map(m => /^(igen|true|yes)$/i.test(m[1]));
+
+    // Hétfő = 0, Kedd = 1, Szerda = 2, Csütörtök = 3, Péntek = 4, Szombat = 5, Vasárnap = 6
     const mondayFirstIdx = (targetDayIndex + 6) % 7;
 
     let timeVal = null;
     let enabledVal = true;
 
-    const timeRegex = /(\d{1,2})[:.](\d{2})/;
-    const times = [];
-    const states = [];
-
-    for (const line of lines) {
-      const m = line.match(timeRegex);
-      if (m) {
-        times.push(`${m[1].padStart(2, "0")}:${m[2]}`);
-        if (/nem|false|kikapcsolva|no|0$/i.test(line)) states.push(false);
-        else if (/igen|true|bekapcsolva|yes|1$/i.test(line)) states.push(true);
-      } else if (/^(igen|nem|true|false|yes|no|1|0|bekapcsolva|kikapcsolva)$/i.test(line)) {
-        states.push(/^(igen|true|yes|1|bekapcsolva)$/i.test(line));
-      }
-    }
-
     if (times.length >= 7) {
       timeVal = times[mondayFirstIdx];
       if (states.length >= 7) {
         enabledVal = states[mondayFirstIdx];
+      } else if (states.length > mondayFirstIdx) {
+        enabledVal = states[mondayFirstIdx];
       }
     } else if (times.length > 0) {
-      timeVal = times[0];
-      if (states.length > 0) enabledVal = states[0];
+      timeVal = times[Math.min(mondayFirstIdx, times.length - 1)];
+      if (states.length > 0) {
+        enabledVal = states[Math.min(mondayFirstIdx, states.length - 1)];
+      }
     }
 
     if (!timeVal || !enabledVal) {
-      return { timeStr: "nincs", diffText: "", statusEmoji: "⚪️", active: false };
+      return {
+        timeStr: "nincs",
+        rawTime: timeVal || "",
+        diffText: timeVal ? `(${timeVal} kikapcsolva)` : "",
+        statusEmoji: "⚪️",
+        active: false
+      };
     }
 
     const [hh, mm] = timeVal.split(":").map(Number);
@@ -785,7 +787,7 @@
         {
           enableHighAccuracy: true,
           timeout: 6000,
-          maximumAge: 0 // Mindig friss helyadatot kérjen le megnyitáskor
+          maximumAge: 0
         }
       );
     });
@@ -928,7 +930,7 @@
           <span>${alarm.statusEmoji}</span>
         </div>
         <div class="main-value">${alarm.active ? alarm.timeStr : "Nincs beállítva"}</div>
-        ${alarm.active ? `<div class="sub-value">${alarm.diffText}</div>` : ""}
+        ${alarm.diffText ? `<div class="sub-value">${alarm.diffText}</div>` : ""}
       </section>
 
       <section class="card">
