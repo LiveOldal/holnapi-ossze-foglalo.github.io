@@ -1,23 +1,30 @@
 <!DOCTYPE html>
-<html lang="hu" class="dark">
+<html lang="hu">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" id="appleStatusBar" />
   <meta name="apple-mobile-web-app-title" content="Összefoglaló" />
-  <meta name="theme-color" content="#050507" />
+  <meta name="theme-color" content="#050507" id="themeColorMeta" />
   <title>Holnapi összefoglaló</title>
   <style>
     :root {
       --bg: #050507;
-      --card: rgba(28, 28, 32, 0.72);
+      --card: rgba(28, 28, 32, 0.76);
       --card-solid: #1c1c20;
       --card-border: rgba(255, 255, 255, 0.09);
-      --card-highlight: rgba(255, 255, 255, 0.04);
       --text: #f5f5f7;
       --text-secondary: #8e8e93;
       --text-muted: #636366;
+      --subtle-surface: rgba(255, 255, 255, 0.04);
+      --subtle-border: rgba(255, 255, 255, 0.06);
+      --week-box-bg: rgba(0, 0, 0, 0.34);
+      --glow-1: #5e5ce6;
+      --glow-2: #0a84ff;
+      --glow-opacity: 0.22;
+      --title-grad-top: #ffffff;
+      --title-grad-bottom: #c7c7cc;
       --accent: #0a84ff;
       --indigo: #5e5ce6;
       --purple: #bf5af2;
@@ -26,7 +33,35 @@
       --orange: #ff9f0a;
       --red: #ff453a;
       --cyan: #64d2ff;
+      --dnd-color: #bf5af2;
       --radius: 24px;
+    }
+
+    body.light-mode {
+      --bg: #f2f2f7;
+      --card: rgba(255, 255, 255, 0.84);
+      --card-solid: #ffffff;
+      --card-border: rgba(0, 0, 0, 0.08);
+      --text: #1c1c1e;
+      --text-secondary: #636366;
+      --text-muted: #8e8e93;
+      --subtle-surface: rgba(0, 0, 0, 0.035);
+      --subtle-border: rgba(0, 0, 0, 0.06);
+      --week-box-bg: rgba(0, 0, 0, 0.04);
+      --glow-1: #64d2ff;
+      --glow-2: #bf5af2;
+      --glow-opacity: 0.18;
+      --title-grad-top: #111113;
+      --title-grad-bottom: #3a3a3c;
+      --accent: #007aff;
+      --indigo: #5856d6;
+      --purple: #af52de;
+      --green: #248a3d;
+      --yellow: #b25000;
+      --orange: #c93400;
+      --red: #d70015;
+      --cyan: #007aff;
+      --dnd-color: #8944ab;
     }
 
     * {
@@ -47,9 +82,9 @@
       -webkit-font-smoothing: antialiased;
       position: relative;
       overflow-x: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
     }
 
-    /* Finom háttér fények (Ambient Glow) */
     body::before,
     body::after {
       content: "";
@@ -58,19 +93,20 @@
       height: 320px;
       border-radius: 50%;
       filter: blur(110px);
-      opacity: 0.22;
+      opacity: var(--glow-opacity);
       z-index: -1;
       pointer-events: none;
+      transition: opacity 0.3s ease;
     }
     body::before {
       top: -90px;
       left: -80px;
-      background: radial-gradient(circle, var(--indigo), transparent 70%);
+      background: radial-gradient(circle, var(--glow-1), transparent 70%);
     }
     body::after {
       top: 260px;
       right: -100px;
-      background: radial-gradient(circle, var(--accent), transparent 70%);
+      background: radial-gradient(circle, var(--glow-2), transparent 70%);
     }
 
     /* Fejléc */
@@ -79,6 +115,7 @@
       justify-content: space-between;
       align-items: center;
       padding: 14px 4px 20px;
+      gap: 10px;
     }
 
     .date-pill {
@@ -90,18 +127,23 @@
       text-transform: uppercase;
       letter-spacing: 0.05em;
       color: var(--cyan);
-      background: rgba(100, 210, 255, 0.12);
-      border: 1px solid rgba(100, 210, 255, 0.22);
+      background: rgba(10, 132, 255, 0.12);
+      border: 1px solid rgba(10, 132, 255, 0.22);
       padding: 4px 10px;
       border-radius: 999px;
       margin-bottom: 6px;
     }
 
+    body.light-mode .date-pill {
+      background: rgba(0, 122, 255, 0.1);
+      border-color: rgba(0, 122, 255, 0.2);
+    }
+
     h1 {
-      font-size: 30px;
+      font-size: 28px;
       font-weight: 800;
       letter-spacing: -0.03em;
-      background: linear-gradient(180deg, #ffffff 0%, #c7c7cc 100%);
+      background: linear-gradient(180deg, var(--title-grad-top) 0%, var(--title-grad-bottom) 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
@@ -109,6 +151,7 @@
     .header-actions {
       display: flex;
       gap: 8px;
+      flex-shrink: 0;
     }
 
     .icon-btn {
@@ -143,9 +186,47 @@
       color: var(--cyan);
     }
 
+    .icon-btn.dnd-btn.dnd-on {
+      background: rgba(191, 90, 242, 0.22);
+      border-color: rgba(191, 90, 242, 0.55);
+      color: var(--dnd-color);
+      box-shadow: 0 0 16px rgba(191, 90, 242, 0.25);
+    }
+
     .icon-btn:active {
       transform: scale(0.93);
       opacity: 0.8;
+    }
+
+    /* DND aktív állapot sáv */
+    .dnd-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(191, 90, 242, 0.14);
+      border: 1px solid rgba(191, 90, 242, 0.35);
+      color: var(--dnd-color);
+      border-radius: 16px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .dnd-banner.visible {
+      display: flex;
+    }
+
+    .dnd-banner button {
+      background: transparent;
+      border: 1px solid currentColor;
+      color: inherit;
+      border-radius: 10px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
     }
 
     /* Kártyák alap stílusa */
@@ -157,8 +238,12 @@
       border-radius: var(--radius);
       padding: 18px 20px;
       margin-bottom: 14px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.06);
       animation: cardSlideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    body.light-mode .card {
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.8);
     }
 
     .card:nth-child(1) { animation-delay: 0.03s; }
@@ -195,15 +280,9 @@
       font-size: 16px;
     }
 
-    .icon-badge svg {
-      width: 17px;
-      height: 17px;
-      stroke-width: 2.1;
-    }
-
     .badge-alarm { background: rgba(255, 159, 10, 0.16); color: var(--orange); }
     .badge-event { background: rgba(255, 69, 58, 0.16); color: var(--red); }
-    .badge-school { background: rgba(94, 92, 230, 0.18); color: #8280ff; }
+    .badge-school { background: rgba(94, 92, 230, 0.18); color: var(--indigo); }
     .badge-weather { background: rgba(100, 210, 255, 0.16); color: var(--cyan); }
     .badge-gym { background: rgba(48, 209, 88, 0.16); color: var(--green); }
 
@@ -227,7 +306,7 @@
     .chip-green { background: rgba(48, 209, 88, 0.16); color: var(--green); border: 1px solid rgba(48, 209, 88, 0.28); }
     .chip-yellow { background: rgba(255, 214, 10, 0.16); color: var(--yellow); border: 1px solid rgba(255, 214, 10, 0.28); }
     .chip-red { background: rgba(255, 69, 58, 0.16); color: var(--red); border: 1px solid rgba(255, 69, 58, 0.28); }
-    .chip-neutral { background: rgba(255, 255, 255, 0.08); color: var(--text-secondary); }
+    .chip-neutral { background: var(--subtle-surface); color: var(--text-secondary); border: 1px solid var(--subtle-border); }
 
     /* 1. Ébresztés kártya */
     .alarm-hero {
@@ -263,7 +342,7 @@
 
     .sleep-bar-track {
       height: 6px;
-      background: rgba(255, 255, 255, 0.08);
+      background: var(--subtle-surface);
       border-radius: 999px;
       overflow: hidden;
     }
@@ -291,8 +370,8 @@
     }
 
     .event-item {
-      background: rgba(255, 255, 255, 0.035);
-      border: 1px solid rgba(255, 255, 255, 0.05);
+      background: var(--subtle-surface);
+      border: 1px solid var(--subtle-border);
       padding: 12px 14px;
       border-radius: 16px;
       display: flex;
@@ -329,12 +408,12 @@
     }
 
     .event-item.all-day .event-time-badge {
-      color: #d896ff;
+      color: var(--purple);
       background: rgba(191, 90, 242, 0.16);
     }
 
     .event-item.multi-day .event-time-badge {
-      color: #ffb340;
+      color: var(--orange);
       background: rgba(255, 159, 10, 0.16);
     }
 
@@ -372,9 +451,9 @@
     }
 
     .lesson-count-box {
-      background: rgba(94, 92, 230, 0.16);
+      background: rgba(94, 92, 230, 0.15);
       border: 1px solid rgba(94, 92, 230, 0.3);
-      color: #a5a4ff;
+      color: var(--indigo);
       padding: 8px 14px;
       border-radius: 14px;
       font-size: 14px;
@@ -385,7 +464,11 @@
 
     /* 4. Időjárás kártya */
     .weather-card {
-      background: linear-gradient(145deg, rgba(28, 36, 52, 0.82) 0%, rgba(22, 24, 32, 0.85) 100%);
+      background: linear-gradient(145deg, rgba(28, 36, 52, 0.85) 0%, rgba(22, 24, 32, 0.88) 100%);
+    }
+
+    body.light-mode .weather-card {
+      background: linear-gradient(145deg, rgba(235, 245, 255, 0.92) 0%, rgba(255, 255, 255, 0.92) 100%);
     }
 
     .weather-top {
@@ -405,7 +488,7 @@
     .weather-big-emoji {
       font-size: 38px;
       line-height: 1;
-      filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.3));
+      filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.25));
     }
 
     .weather-desc {
@@ -428,8 +511,8 @@
     }
 
     .metric-tile {
-      background: rgba(255, 255, 255, 0.045);
-      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: var(--subtle-surface);
+      border: 1px solid var(--subtle-border);
       border-radius: 14px;
       padding: 10px 10px;
       text-align: center;
@@ -457,7 +540,7 @@
       margin-top: 10px;
       background: rgba(255, 69, 58, 0.16);
       border: 1px solid rgba(255, 69, 58, 0.35);
-      color: #ff6961;
+      color: var(--red);
       padding: 10px 12px;
       border-radius: 12px;
       font-size: 13px;
@@ -476,8 +559,8 @@
     }
 
     .gym-ring-card {
-      background: rgba(255, 255, 255, 0.035);
-      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: var(--subtle-surface);
+      border: 1px solid var(--subtle-border);
       border-radius: 18px;
       padding: 12px 8px;
       display: flex;
@@ -501,7 +584,7 @@
 
     .ring-bg {
       fill: none;
-      stroke: rgba(255, 255, 255, 0.08);
+      stroke: var(--subtle-border);
       stroke-width: 5;
     }
 
@@ -537,8 +620,8 @@
 
     /* Heti nézet kapszulák */
     .week-box {
-      background: rgba(0, 0, 0, 0.32);
-      border: 1px solid rgba(255, 255, 255, 0.05);
+      background: var(--week-box-bg);
+      border: 1px solid var(--subtle-border);
       border-radius: 18px;
       padding: 12px 10px;
       margin-bottom: 12px;
@@ -566,7 +649,7 @@
       justify-content: center;
       padding: 8px 2px;
       border-radius: 12px;
-      background: rgba(255, 255, 255, 0.04);
+      background: var(--subtle-surface);
       border: 1px solid transparent;
       gap: 4px;
     }
@@ -591,27 +674,27 @@
     }
 
     .day-pill.done {
-      background: rgba(10, 132, 255, 0.16);
-      border-color: rgba(10, 132, 255, 0.32);
+      background: rgba(10, 132, 255, 0.15);
+      border-color: rgba(10, 132, 255, 0.3);
     }
     .day-pill.done .day-pill-tag { color: var(--cyan); }
 
     .day-pill.today {
-      background: rgba(255, 255, 255, 0.1);
-      border-color: rgba(255, 255, 255, 0.35);
+      background: rgba(10, 132, 255, 0.12);
+      border-color: var(--accent);
     }
-    .day-pill.today .day-pill-name { color: #fff; }
+    .day-pill.today .day-pill-name { color: var(--text); }
 
     .day-pill.today-done {
-      background: linear-gradient(180deg, rgba(48, 209, 88, 0.24) 0%, rgba(10, 132, 255, 0.2) 100%);
-      border-color: rgba(48, 209, 88, 0.45);
+      background: rgba(48, 209, 88, 0.16);
+      border-color: rgba(48, 209, 88, 0.4);
     }
     .day-pill.today-done .day-pill-name,
     .day-pill.today-done .day-pill-tag { color: var(--green); }
 
     .day-pill.tomorrow {
-      background: rgba(100, 210, 255, 0.1);
-      border: 1px dashed rgba(100, 210, 255, 0.45);
+      background: rgba(10, 132, 255, 0.08);
+      border: 1px dashed var(--cyan);
     }
     .day-pill.tomorrow .day-pill-name { color: var(--cyan); }
 
@@ -632,9 +715,9 @@
     }
 
     .gym-banner.recommend {
-      background: linear-gradient(135deg, rgba(10, 132, 255, 0.2) 0%, rgba(94, 92, 230, 0.22) 100%);
-      border: 1px solid rgba(100, 210, 255, 0.32);
-      color: #ffffff;
+      background: linear-gradient(135deg, rgba(10, 132, 255, 0.18) 0%, rgba(94, 92, 230, 0.18) 100%);
+      border: 1px solid rgba(10, 132, 255, 0.3);
+      color: var(--text);
     }
 
     .gym-banner.recommend .rec-tag {
@@ -647,7 +730,7 @@
     .gym-banner.recommend .rec-value {
       font-size: 18px;
       font-weight: 800;
-      color: #ffffff;
+      color: var(--text);
     }
 
     .gym-banner.success {
@@ -670,8 +753,8 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 13px;
       line-height: 1.55;
-      color: #e5e5ea;
-      background: rgba(18, 18, 22, 0.9);
+      color: var(--text);
+      background: var(--card-solid);
       padding: 16px;
       border-radius: 18px;
       border: 1px solid var(--card-border);
@@ -695,10 +778,9 @@
       bottom: 28px;
       left: 50%;
       transform: translateX(-50%) translateY(20px);
-      background: rgba(44, 44, 48, 0.96);
-      backdrop-filter: blur(16px);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: #fff;
+      background: var(--card-solid);
+      border: 1px solid var(--card-border);
+      color: var(--text);
       padding: 10px 20px;
       border-radius: 999px;
       font-size: 14px;
@@ -706,7 +788,7 @@
       opacity: 0;
       pointer-events: none;
       transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
       z-index: 100;
     }
 
@@ -724,6 +806,9 @@
       <h1 id="pageTitle">Napi összefoglaló</h1>
     </div>
     <div class="header-actions">
+      <button class="icon-btn dnd-btn" id="dndBtn" title="Ne zavarjanak (DND)" aria-label="Ne zavarjanak">
+        <svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
       <button class="icon-btn" id="toggleRawBtn" title="Szöveges formátum" aria-label="Szöveges formátum">
         <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
       </button>
@@ -732,6 +817,11 @@
       </button>
     </div>
   </header>
+
+  <div class="dnd-banner" id="dndBanner">
+    <span>🔕 Ne zavarjanak (DND) mód bekapcsolva</span>
+    <button id="disableDndBtn">Kikapcsol</button>
+  </div>
 
   <main id="appContainer"></main>
 
@@ -742,7 +832,62 @@
 <script>
 (() => {
   // =========================================================================
-  // 1. PWA MANIFEST & SERVICE WORKER DINAMIKUS REGISZTRÁCIÓ
+  // 0. ESZKÖZ MEGJELENÉS (DARK / LIGHT MODE) AUTOMATIKUS KÖVETÉSE
+  // =========================================================================
+  const darkMediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+  function applyDeviceTheme(isDark) {
+    document.body.classList.toggle("light-mode", !isDark);
+    const themeMeta = document.getElementById("themeColorMeta");
+    const statusMeta = document.getElementById("appleStatusBar");
+    if (themeMeta) themeMeta.setAttribute("content", isDark ? "#050507" : "#f2f2f7");
+    if (statusMeta) statusMeta.setAttribute("content", isDark ? "black-translucent" : "default");
+  }
+
+  applyDeviceTheme(darkMediaQuery.matches);
+  darkMediaQuery.addEventListener("change", e => applyDeviceTheme(e.matches));
+
+  // =========================================================================
+  // 1. NE ZAVARJANAK (DND) GOMBLOGIKA + OPCIONÁLIS SHORTCUT INDÍTÁS
+  // =========================================================================
+  // Ha szeretnéd, hogy a DND gomb az iOS Shortcut "Ne zavarjanak" parancsát is hívja,
+  // írd be ide a parancsod nevét (pl. "DND Toggle"), üresen hagyva csak az oldal DND állapotát váltja.
+  const SHORTCUT_DND_NAME = "DND Kapcsoló";
+
+  let dndEnabled = localStorage.getItem("summary_dnd_active") === "true";
+
+  function syncDndUi() {
+    const btn = document.getElementById("dndBtn");
+    const banner = document.getElementById("dndBanner");
+    if (btn) btn.classList.toggle("dnd-on", dndEnabled);
+    if (banner) banner.classList.toggle("visible", dndEnabled);
+  }
+
+  function showToast(msg) {
+    const toast = document.getElementById("toast");
+    toast.textContent = msg;
+    toast.classList.add("show");
+    setTimeout(() => toast.classList.remove("show"), 2000);
+  }
+
+  function toggleDnd(forceState) {
+    dndEnabled = typeof forceState === "boolean" ? forceState : !dndEnabled;
+    localStorage.setItem("summary_dnd_active", String(dndEnabled));
+    syncDndUi();
+
+    if (SHORTCUT_DND_NAME) {
+      window.location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_DND_NAME)}&input=${dndEnabled ? "on" : "off"}`;
+    } else {
+      showToast(dndEnabled ? "Ne zavarjanak bekapcsolva" : "Ne zavarjanak kikapcsolva");
+    }
+  }
+
+  document.getElementById("dndBtn").onclick = () => toggleDnd();
+  document.getElementById("disableDndBtn").onclick = () => toggleDnd(false);
+  syncDndUi();
+
+  // =========================================================================
+  // 2. PWA MANIFEST & SERVICE WORKER DINAMIKUS REGISZTRÁCIÓ
   // =========================================================================
   const manifest = {
     name: "Holnapi összefoglaló",
@@ -776,7 +921,7 @@
   }
 
   // =========================================================================
-  // 2. DÁTUM LOGIKA (ÉJFÉL UTÁN PÁR ÓRÁVAL ESETÉN MAI NAP, EGYÉBKÉNT HOLNAPI)
+  // 3. DÁTUM LOGIKA (ÉJFÉL UTÁN PÁR ÓRÁVAL ESETÉN MAI NAP, EGYÉBKÉNT HOLNAPI)
   // =========================================================================
   const now = new Date();
   const isAfterMidnight = now.getHours() < 5;
@@ -802,7 +947,7 @@
     isAfterMidnight ? "Mai összefoglaló" : "Holnapi összefoglaló";
 
   // =========================================================================
-  // 3. URL PARAMÉTEREK BEOLVASÁSA (?data=... + LOCALSTORAGE)
+  // 4. URL PARAMÉTEREK BEOLVASÁSA (?data=... + LOCALSTORAGE)
   // =========================================================================
   const params = new URLSearchParams(window.location.search);
   const rawDataParam = params.get("data");
@@ -877,7 +1022,7 @@
   }
 
   // =========================================================================
-  // 4. ÉBRESZTÉS FELDOLGOZÁSA (7 IDŐPONT H-V + 7 IGEN/NEM ÁLLAPOT)
+  // 5. ÉBRESZTÉS FELDOLGOZÁSA (7 IDŐPONT H-V + 7 IGEN/NEM ÁLLAPOT)
   // =========================================================================
   function processAlarm(alarmsRaw) {
     if (!alarmsRaw) {
@@ -957,7 +1102,7 @@
   }
 
   // =========================================================================
-  // 5. NAPTÁRESEMÉNYEK FELDOLGOZÁSA
+  // 6. NAPTÁRESEMÉNYEK FELDOLGOZÁSA
   // =========================================================================
   function parseHuDate(str) {
     if (!str) return null;
@@ -1072,7 +1217,7 @@
   }
 
   // =========================================================================
-  // 6. TANÓRÁK LOGIKA
+  // 7. TANÓRÁK LOGIKA
   // =========================================================================
   function getSchedule(dayIdx) {
     switch (dayIdx) {
@@ -1086,7 +1231,7 @@
   }
 
   // =========================================================================
-  // 7. GYM LOGIKA & HETI NÉZET
+  // 8. GYM LOGIKA & HETI NÉZET
   // =========================================================================
   function processGym(gymRaw) {
     const lines = (gymRaw || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
@@ -1251,7 +1396,7 @@
   }
 
   // =========================================================================
-  // 8. AUTOMATIKUS HELYMEGHATÁROZÁS + IDŐJÁRÁS (OPEN-METEO)
+  // 9. AUTOMATIKUS HELYMEGHATÁROZÁS + IDŐJÁRÁS (OPEN-METEO)
   // =========================================================================
   function getCurrentLocation() {
     const savedLoc = JSON.parse(localStorage.getItem("last_known_location") || "null");
@@ -1373,7 +1518,7 @@
   }
 
   // =========================================================================
-  // 9. RING DIAGRAM SEGÉDFÜGGVÉNY (GYM)
+  // 10. RING DIAGRAM SEGÉDFÜGGVÉNY (GYM)
   // =========================================================================
   function renderGymRing(title, done, target, color, subText) {
     const radius = 22;
@@ -1400,7 +1545,7 @@
   }
 
   // =========================================================================
-  // 10. RENDERELÉS ÉS SZÖVEGES KIMENET ÖSSZEÁLLÍTÁSA
+  // 11. RENDERELÉS ÉS SZÖVEGES KIMENET ÖSSZEÁLLÍTÁSA
   // =========================================================================
   async function renderApp() {
     const alarm = processAlarm(parsedInput.alarmsRaw);
@@ -1410,7 +1555,6 @@
     const loc = await getCurrentLocation();
     const weather = await fetchWeather(loc);
 
-    // 1. Nyers szöveges kimenet (eredeti formátumban)
     const alarmLine = alarm.active
       ? `⏰ Ébresztés: ${alarm.timeStr} - ${alarm.diffText} ${alarm.statusEmoji}`
       : `⏰ Ébresztés: nincs`;
@@ -1443,13 +1587,10 @@
     const fullText = [alarmLine, eventBlock, schoolLine, weatherBlock, gymBlock].join("\n\n");
     document.getElementById("rawTextBox").textContent = fullText;
 
-    // 2. Alvás progress bar százalék (9 óra = 100%)
     const sleepPct = alarm.active ? Math.min(100, Math.round((alarm.totalMins / (9 * 60)) * 100)) : 0;
 
-    // 3. Kártyás UI renderelése
     const container = document.getElementById("appContainer");
     container.innerHTML = `
-      <!-- ÉBRESZTÉS KÁRTYA -->
       <section class="card">
         <div class="card-header">
           <div class="card-title-group">
@@ -1476,7 +1617,6 @@
         ` : ""}
       </section>
 
-      <!-- ESEMÉNYEK KÁRTYA -->
       <section class="card">
         <div class="card-header">
           <div class="card-title-group">
@@ -1498,7 +1638,6 @@
         }
       </section>
 
-      <!-- TANÓRÁK KÁRTYA -->
       <section class="card">
         <div class="card-header">
           <div class="card-title-group">
@@ -1516,7 +1655,6 @@
         </div>
       </section>
 
-      <!-- IDŐJÁRÁS KÁRTYA -->
       <section class="card weather-card">
         <div class="card-header">
           <div class="card-title-group">
@@ -1554,7 +1692,6 @@
         ${weather.warning ? `<div class="weather-alert">${weather.warning}</div>` : ""}
       </section>
 
-      <!-- GYM KÁRTYA -->
       <section class="card">
         <div class="card-header">
           <div class="card-title-group">
@@ -1611,7 +1748,8 @@
         ? "Utolsó mentett adatok"
         : "Várakozás a ?data= linkre";
 
-    document.getElementById("sourceStatus").textContent = `${dataSrc} • ${weather.locLabel}`;
+    const themeLabel = darkMediaQuery.matches ? "Sötét téma" : "Világos téma";
+    document.getElementById("sourceStatus").textContent = `${dataSrc} • ${themeLabel} • ${weather.locLabel}`;
 
     const toggleBtn = document.getElementById("toggleRawBtn");
     toggleBtn.onclick = () => {
@@ -1623,9 +1761,7 @@
     document.getElementById("copyBtn").onclick = async () => {
       try {
         await navigator.clipboard.writeText(fullText);
-        const toast = document.getElementById("toast");
-        toast.classList.add("show");
-        setTimeout(() => toast.classList.remove("show"), 2000);
+        showToast("Másolva a vágólapra!");
       } catch (e) {}
     };
   }
