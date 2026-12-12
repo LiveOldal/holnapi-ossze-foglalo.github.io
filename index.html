@@ -1227,7 +1227,7 @@
 
       return {
         timeStr: timeVal,
-        diffText: `${elapsedH} ó ${elapsedM} p ezelőtt`,
+        diffText: `${elapsedH} óra ${elapsedM} perc ezelőtt`,
         statusEmoji: "⏰",
         statusLabel: "Elmúlt",
         chipClass: "chip-neutral",
@@ -1260,7 +1260,7 @@
 
     return {
       timeStr: timeVal,
-      diffText: `${diffH} ó ${diffM} p múlva`,
+      diffText: `${diffH} óra ${diffM} perc múlva`,
       statusEmoji,
       statusLabel,
       chipClass,
@@ -1826,9 +1826,9 @@
               <div class="sleep-bar-fill" style="width:${sleepPct}%; background:${alarm.barColor};"></div>
             </div>
             <div class="sleep-bar-labels">
-              <span>0 ó</span>
-              <span>7 ó</span>
-              <span>8+ ó</span>
+              <span>0 óra</span>
+              <span>7 óra</span>
+              <span>8+ óra</span>
             </div>
           </div>
         ` : ""}
