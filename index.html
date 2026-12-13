@@ -832,6 +832,25 @@
       color: var(--text);
     }
 
+    .gym-banner.conditional {
+      background: linear-gradient(135deg, rgba(48, 209, 88, 0.16) 0%, rgba(10, 132, 255, 0.16) 100%);
+      border: 1px solid rgba(48, 209, 88, 0.35);
+      color: var(--text);
+    }
+
+    .gym-banner.conditional .rec-tag {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--green);
+      display: block;
+    }
+
+    .gym-banner.conditional .rec-value {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
     .gym-banner.success {
       background: rgba(48, 209, 88, 0.16);
       border: 1px solid rgba(48, 209, 88, 0.35);
@@ -1187,11 +1206,11 @@
       targetDate.setDate(targetDate.getDate() + 1);
     }
 
-    const isSundayRun = targetDate.getDay() === 0;
+    const isActualSunday = baseDay.getDay() === 0;
     const targetDayIndex = targetDate.getDay();
     const targetDayName = HU_DAYS[targetDayIndex];
 
-    return { baseDay, targetDate, isSundayRun, targetDayIndex, targetDayName };
+    return { baseDay, targetDate, isActualSunday, targetDayIndex, targetDayName };
   }
 
   // =========================================================================
@@ -1558,15 +1577,22 @@
     }
 
     const isWeekSuccess = (pushDone >= 2 && pullDone >= 2);
+    const mandatoryRemaining = pushNeeded + pullNeeded;
 
     const todaySlot = weekSlots[todayMonIdx];
     const todayWorkoutLabel = todaySlot
       ? `${todaySlot.charAt(0).toUpperCase() + todaySlot.slice(1)} day`
       : "Még nincs rögzítve";
 
+    // Vasárnap (mai nap nézet) esetén eldöntjük, hogy a mai naptól függ-e még a hét sikere:
+    // Csak akkor függ tőle, ha vasárnap van, ma még nincs rögzített edzés, és pontosan 1 kötelező (Push vagy Pull) hiányzik.
+    const dependsOnSundayToday = ctx.isActualSunday && !todaySlot && mandatoryRemaining === 1;
+    const sundayNeededWorkout = dependsOnSundayToday
+      ? (pushNeeded === 1 ? "Push" : "Pull")
+      : null;
+
     let recommendation = "Rest";
     const remainingDaysInWeek = 6 - todayMonIdx;
-    const mandatoryRemaining = pushNeeded + pullNeeded;
 
     const todayWorkout = weekSlots[todayMonIdx];
     const yesterdayWorkout = todayMonIdx > 0 ? weekSlots[todayMonIdx - 1] : null;
@@ -1604,7 +1630,9 @@
       todaySlot,
       todayWorkoutLabel,
       recommendation,
-      isWeekSuccess
+      isWeekSuccess,
+      dependsOnSundayToday,
+      sundayNeededWorkout
     };
   }
 
@@ -1786,25 +1814,52 @@
 
     const sleepPct = (alarm.active && !alarm.isPast) ? Math.min(100, Math.round((alarm.totalMins / (9 * 60)) * 100)) : 0;
 
-    const gymBottomBanner = viewMode === "today"
-      ? `<div class="gym-banner recommend">
-          <div>
-            <span class="rec-tag">🏋️ Mai edzés</span>
-            <span class="rec-value">${gym.todayWorkoutLabel}</span>
-          </div>
-          <span style="font-size:24px;">${gym.todaySlot ? "💪" : "⏳"}</span>
-        </div>`
-      : (ctx.isSundayRun
-          ? `<div class="gym-banner ${gym.isWeekSuccess ? "success" : "incomplete"}">
-              ${gym.isWeekSuccess ? "🟢 Sikeres hét — minden cél teljesítve!" : "🔴 Hiányos hét — elmaradt kötelező edzés"}
-            </div>`
-          : `<div class="gym-banner recommend">
-              <div>
-                <span class="rec-tag">💡 Holnapi edzésajánlat</span>
-                <span class="rec-value">${gym.recommendation} day</span>
-              </div>
-              <span style="font-size:24px;">${gym.recommendation === "Rest" ? "🧘‍♂️" : "🔥"}</span>
-            </div>`);
+    // Vasárnapi lezárt státusz akkor jelenik meg, ha:
+    // - ténylegesen vasárnap van (ctx.isActualSunday), ÉS
+    //   - vagy a Holnapi napot nézzük (viewMode === "tomorrow"),
+    //   - vagy a Mai napot nézzük, és a hét sorsa már nem függ a mai naptól (!gym.dependsOnSundayToday).
+    const showFinalSundayStatus =
+      ctx.isActualSunday && (viewMode === "tomorrow" || !gym.dependsOnSundayToday);
+
+    const showGymRings = !showFinalSundayStatus;
+
+    let gymBottomBanner = "";
+    if (showFinalSundayStatus) {
+      gymBottomBanner = `<div class="gym-banner ${gym.isWeekSuccess ? "success" : "incomplete"}">
+        ${gym.isWeekSuccess ? "🟢 Sikeres hét — minden cél teljesítve!" : "🔴 Hiányos hét — elmaradt kötelező edzés"}
+      </div>`;
+    } else if (ctx.isActualSunday && viewMode === "today" && gym.dependsOnSundayToday) {
+      gymBottomBanner = `<div class="gym-banner conditional">
+        <div>
+          <span class="rec-tag">💡 Vasárnapi edzésajánlat</span>
+          <span class="rec-value">Sikeres hét (mai ${gym.sundayNeededWorkout} day-jel együtt)</span>
+        </div>
+        <span style="font-size:24px;">🔥</span>
+      </div>`;
+    } else if (viewMode === "today") {
+      gymBottomBanner = `<div class="gym-banner recommend">
+        <div>
+          <span class="rec-tag">🏋️ Mai edzés</span>
+          <span class="rec-value">${gym.todayWorkoutLabel}</span>
+        </div>
+        <span style="font-size:24px;">${gym.todaySlot ? "💪" : "⏳"}</span>
+      </div>`;
+    } else {
+      gymBottomBanner = `<div class="gym-banner recommend">
+        <div>
+          <span class="rec-tag">💡 Holnapi edzésajánlat</span>
+          <span class="rec-value">${gym.recommendation} day</span>
+        </div>
+        <span style="font-size:24px;">${gym.recommendation === "Rest" ? "🧘‍♂️" : "🔥"}</span>
+      </div>`;
+    }
+
+    let gymHeaderChip = `<span class="status-chip chip-neutral">Heti terv</span>`;
+    if (gym.isWeekSuccess) {
+      gymHeaderChip = `<span class="status-chip chip-green">🟢 Cél teljesítve</span>`;
+    } else if (showFinalSundayStatus && !gym.isWeekSuccess) {
+      gymHeaderChip = `<span class="status-chip chip-red">🔴 Hiányos hét</span>`;
+    }
 
     const container = document.getElementById("appContainer");
     container.innerHTML = `
@@ -1915,12 +1970,10 @@
             <div class="icon-badge badge-gym">🏋️</div>
             <span class="card-title">GYM</span>
           </div>
-          <span class="status-chip ${gym.isWeekSuccess ? "chip-green" : "chip-neutral"}">
-            ${gym.isWeekSuccess ? "🟢 Cél teljesítve" : "Heti terv"}
-          </span>
+          ${gymHeaderChip}
         </div>
 
-        ${!ctx.isSundayRun ? `
+        ${showGymRings ? `
           <div class="gym-rings-grid">
             ${renderGymRing("Push", gym.pushDone, 2, "var(--green)", gym.pushNeeded > 0 ? `${gym.pushNeeded} szükséges` : "Kész")}
             ${renderGymRing("Pull", gym.pullDone, 2, "var(--accent)", gym.pullNeeded > 0 ? `${gym.pullNeeded} szükséges` : "Kész")}
