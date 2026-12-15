@@ -1145,6 +1145,43 @@
   const HU_DAYS = ["Vasárnap", "Hétfő", "Kedd", "Szerda", "Csütörtök", "Péntek", "Szombat"];
   const HU_MONTHS = ["jan.", "febr.", "márc.", "ápr.", "máj.", "jún.", "júl.", "aug.", "szept.", "okt.", "nov.", "dec."];
 
+  // Iskolai szünetek (őszi, téli, tavaszi, nyári)
+  const SCHOOL_BREAK_RANGES = [
+    // 2026/2027-es tanév szünetei
+    { start: "2026-10-23", end: "2026-11-01", label: "Őszi szünet" },
+    { start: "2026-12-19", end: "2027-01-03", label: "Téli szünet" },
+    { start: "2027-03-25", end: "2027-04-04", label: "Tavaszi szünet" },
+    { start: "2027-06-19", end: "2027-08-31", label: "Nyári szünet" }
+  ];
+
+  function toIsoDateOnly(dateObj) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+    const d = String(dateObj.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function isSchoolBreak(dateObj) {
+    const iso = toIsoDateOnly(dateObj);
+    const month = dateObj.getMonth() + 1;
+    const day = dateObj.getDate();
+
+    // Konkrét tanévi szünetek ellenőrzése
+    const exactMatch = SCHOOL_BREAK_RANGES.some(r => iso >= r.start && iso <= r.end);
+    if (exactMatch) return true;
+
+    // Általános nyári szünet (júl. 1. – aug. 31.)
+    if (month === 7 || month === 8) return true;
+
+    // Általános őszi / téli / tavaszi szüneti sávok más években is
+    const mmdd = `${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    if (mmdd >= "10-23" && mmdd <= "11-01") return true;
+    if (mmdd >= "12-19" || mmdd <= "01-03") return true;
+    if (mmdd >= "03-25" && mmdd <= "04-04") return true;
+
+    return false;
+  }
+
   function extractAlarmForDayIndex(alarmsRaw, dayIdx) {
     if (!alarmsRaw) return { timeVal: null, enabledVal: false };
     const times = [...alarmsRaw.matchAll(/\b(\d{1,2})[:.](\d{2})\b/g)]
@@ -1209,8 +1246,9 @@
     const isActualSunday = baseDay.getDay() === 0;
     const targetDayIndex = targetDate.getDay();
     const targetDayName = HU_DAYS[targetDayIndex];
+    const breakActive = isSchoolBreak(targetDate);
 
-    return { baseDay, targetDate, isActualSunday, targetDayIndex, targetDayName };
+    return { baseDay, targetDate, isActualSunday, targetDayIndex, targetDayName, breakActive };
   }
 
   // =========================================================================
@@ -1584,8 +1622,6 @@
       ? `${todaySlot.charAt(0).toUpperCase() + todaySlot.slice(1)} day`
       : "Még nincs rögzítve";
 
-    // Vasárnap (mai nap nézet) esetén eldöntjük, hogy a mai naptól függ-e még a hét sikere:
-    // Csak akkor függ tőle, ha vasárnap van, ma még nincs rögzített edzés, és pontosan 1 kötelező (Push vagy Pull) hiányzik.
     const dependsOnSundayToday = ctx.isActualSunday && !todaySlot && mandatoryRemaining === 1;
     const sundayNeededWorkout = dependsOnSundayToday
       ? (pushNeeded === 1 ? "Push" : "Pull")
@@ -1814,10 +1850,6 @@
 
     const sleepPct = (alarm.active && !alarm.isPast) ? Math.min(100, Math.round((alarm.totalMins / (9 * 60)) * 100)) : 0;
 
-    // Vasárnapi lezárt státusz akkor jelenik meg, ha:
-    // - ténylegesen vasárnap van (ctx.isActualSunday), ÉS
-    //   - vagy a Holnapi napot nézzük (viewMode === "tomorrow"),
-    //   - vagy a Mai napot nézzük, és a hét sorsa már nem függ a mai naptól (!gym.dependsOnSundayToday).
     const showFinalSundayStatus =
       ctx.isActualSunday && (viewMode === "tomorrow" || !gym.dependsOnSundayToday);
 
@@ -1860,6 +1892,25 @@
     } else if (showFinalSundayStatus && !gym.isWeekSuccess) {
       gymHeaderChip = `<span class="status-chip chip-red">🔴 Hiányos hét</span>`;
     }
+
+    const schoolCardHtml = ctx.breakActive ? "" : `
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title-group">
+            <div class="icon-badge badge-school">📚</div>
+            <span class="card-title">Tanórák</span>
+          </div>
+          <span class="status-chip chip-neutral">${ctx.targetDayName}</span>
+        </div>
+        <div class="school-content">
+          <div>
+            <div class="school-type">${schedule.type}</div>
+            <div class="school-sub">${schedule.hasSchool ? "Órarend szerinti beosztás" : "Nincsenek tanórák"}</div>
+          </div>
+          ${schedule.hasSchool ? `<div class="lesson-count-box">${schedule.count}</div>` : ""}
+        </div>
+      </section>
+    `;
 
     const container = document.getElementById("appContainer");
     container.innerHTML = `
@@ -1910,22 +1961,7 @@
         }
       </section>
 
-      <section class="card">
-        <div class="card-header">
-          <div class="card-title-group">
-            <div class="icon-badge badge-school">📚</div>
-            <span class="card-title">Tanórák</span>
-          </div>
-          <span class="status-chip chip-neutral">${ctx.targetDayName}</span>
-        </div>
-        <div class="school-content">
-          <div>
-            <div class="school-type">${schedule.type}</div>
-            <div class="school-sub">${schedule.hasSchool ? "Órarend szerinti beosztás" : "Nincsenek tanórák"}</div>
-          </div>
-          ${schedule.hasSchool ? `<div class="lesson-count-box">${schedule.count}</div>` : ""}
-        </div>
-      </section>
+      ${schoolCardHtml}
 
       <section class="card weather-card">
         <div class="card-header">
@@ -2009,7 +2045,8 @@
 
     const themeLabel = darkMediaQuery.matches ? "Sötét téma" : "Világos téma";
     const graceNote = isTreatedAsYesterday ? " • Éjfél utáni tegnapi ablak aktív" : "";
-    document.getElementById("sourceStatus").textContent = `${dataSrc} • ${themeLabel} • ${weather.locLabel}${graceNote}`;
+    const breakNote = ctx.breakActive ? " • Iskolai szünet (tanórák rejtve)" : "";
+    document.getElementById("sourceStatus").textContent = `${dataSrc} • ${themeLabel} • ${weather.locLabel}${graceNote}${breakNote}`;
 
     document.getElementById("tabTodayBtn").onclick = () => {
       viewMode = "today";
