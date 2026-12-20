@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" id="appleStatusBar" />
+  <meta name="theme-color" content="#050507" id="themeColorMeta" />
+  <title>Heti teendők</title>
+  <style>
+    :root {
+      --bg: #050507;
+      --card: rgba(28, 28, 32, 0.78);
+      --card-solid: #1c1c20;
+      --card-border: rgba(255, 255, 255, 0.09);
+      --text: #f5f5f7;
+      --text-secondary: #8e8e93;
+      --text-muted: #636366;
+      --subtle-surface: rgba(255, 255, 255, 0.04);
+      --subtle-border: rgba(255, 255, 255, 0.08);
+      --accent: #0a84ff;
+      --green: #30d158;
+      --yellow: #ffd60a;
+      --red: #ff453a;
+      --cyan: #64d2ff;
+      --radius: 22px;
+    }
+
+    body.light-mode {
+      --bg: #f2f2f7;
+      --card: rgba(255, 255, 255, 0.9);
+      --card-solid: #ffffff;
+      --card-border: rgba(0, 0, 0, 0.08);
+      --text: #1c1c1e;
+      --text-secondary: #636366;
+      --text-muted: #8e8e93;
+      --subtle-surface: rgba(0, 0, 0, 0.035);
+      --subtle-border: rgba(0, 0, 0, 0.08);
+      --accent: #007aff;
+      --green: #248a3d;
+      --yellow: #b25000;
+      --red: #d70015;
+      --cyan: #007aff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+      padding: env(safe-area-inset-top, 20px) 16px calc(env(safe-area-inset-bottom, 20px) + 32px);
+      max-width: 540px;
+      margin: 0 auto;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 14px 4px 16px;
+    }
+
+    h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.03em; }
+    .subtitle { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
+
+    .header-actions { display: flex; gap: 8px; }
+
+    .btn {
+      border: 1px solid var(--card-border);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 14px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn:active { transform: scale(0.96); }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .task-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .task-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .task-title { font-size: 17px; font-weight: 700; }
+    .task-meta { font-size: 12px; color: var(--text-secondary); margin-top: 3px; }
+
+    .chip {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .chip-ok { background: rgba(48, 209, 88, 0.16); color: var(--green); }
+    .chip-today { background: rgba(255, 214, 10, 0.18); color: var(--yellow); }
+    .chip-late { background: rgba(255, 69, 58, 0.18); color: var(--red); }
+    .chip-none { background: var(--subtle-surface); color: var(--text-secondary); }
+
+    .task-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    input[type="date"] {
+      background: var(--subtle-surface);
+      border: 1px solid var(--subtle-border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+
+    .note-box {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-top: 16px;
+    }
+
+    .note-label { font-size: 12px; font-weight: 700; color: var(--text-secondary); margin-bottom: 8px; }
+
+    textarea {
+      width: 100%;
+      min-height: 96px;
+      background: var(--subtle-surface);
+      border: 1px solid var(--subtle-border);
+      border-radius: 14px;
+      color: var(--text);
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      resize: vertical;
+    }
+
+    .status { font-size: 11px; color: var(--text-muted); text-align: center; margin-top: 14px; }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: var(--card-solid);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Heti teendők</h1>
+      <div class="subtitle">7 napos ciklus • Jegyzetek-szinkron</div>
+    </div>
+    <div class="header-actions">
+      <a class="btn" href="index.html">← Összefoglaló</a>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <button class="btn btn-primary" id="reloadFromShortcutBtn">↻ Frissítés Jegyzetekből</button>
+    <button class="btn" id="syncToShortcutBtn">☁️ Mentés Jegyzetekbe</button>
+    <button class="btn" id="copyPayloadBtn">Másolás</button>
+  </div>
+
+  <main id="tasksContainer"></main>
+
+  <div class="note-box">
+    <div class="note-label">Jegyzet-formátum (URL ?data= kompatibilis)</div>
+    <textarea id="rawPayloadArea" spellcheck="false"></textarea>
+    <div class="toolbar" style="margin-top: 10px; margin-bottom: 0;">
+      <button class="btn" id="applyRawBtn">Szöveg betöltése</button>
+    </div>
+  </div>
+
+  <div class="status" id="statusText"></div>
+  <div class="toast" id="toast">Mentve!</div>
+
+<script>
+(() => {
+  const INTERVAL_DAYS = 7;
+  const STORAGE_KEY = "weekly_tasks_dates_v1";
+
+  // Állítsd be a saját Apple Shortcuts parancsaid nevét (mint az index.html-nél)
+  const SHORTCUT_SAVE_NAME = "Heti Teendők Mentés";
+  const SHORTCUT_LOAD_NAME = "Heti Teendők Betöltés";
+
+  const TASKS = [
+    { id: "agynemu", label: "Ágynemű csere", icon: "🛏️" },
+    { id: "pizsama", label: "Pizsama csere", icon: "PJ" },
+    { id: "korom", label: "Körömvágás", icon: "✂️" },
+    { id: "ragtapasz", label: "Ragtapasz csere", icon: "🩹" }
+  ];
+
+  // Téma követése az eszközhöz igazítva
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  function applyTheme(isDark) {
+    document.body.classList.toggle("light-mode", !isDark);
+    document.getElementById("themeColorMeta")?.setAttribute("content", isDark ? "#050507" : "#f2f2f7");
+    document.getElementById("appleStatusBar")?.setAttribute("content", isDark ? "black-translucent" : "default");
+  }
+  applyTheme(mq.matches);
+  mq.addEventListener("change", e => applyTheme(e.matches));
+
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    setTimeout(() => el.classList.remove("show"), 1800);
+  }
+
+  function todayIso() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function parseIsoLocal(iso) {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Date(y, m - 1, d);
+  }
+
+  function diffDaysFromToday(iso) {
+    const dt = parseIsoLocal(iso);
+    if (!dt) return null;
+    const today = parseIsoLocal(todayIso());
+    return Math.round((today.getTime() - dt.getTime()) / 86400000);
+  }
+
+  function serializeState(state) {
+    return TASKS.map(t => `${t.id}=${state[t.id] || ""}`).join("|");
+  }
+
+  function parsePayload(raw) {
+    const state = { agynemu: "", pizsama: "", korom: "", ragtapasz: "" };
+    if (!raw) return state;
+    const clean = decodeURIComponent(String(raw)).trim();
+
+    if (clean.startsWith("{")) {
+      try {
+        const obj = JSON.parse(clean);
+        for (const t of TASKS) {
+          if (typeof obj[t.id] === "string") state[t.id] = obj[t.id].trim();
+        }
+        return state;
+      } catch (_) {}
+    }
+
+    const parts = clean.split(/[|\n;]+/);
+    for (const part of parts) {
+      const lower = part.toLowerCase();
+      const dateMatch = part.match(/(\d{4}-\d{2}-\d{2})/);
+      if (!dateMatch) continue;
+      const val = dateMatch[1];
+      if (lower.includes("agynemu") || lower.includes("ágynemű")) state.agynemu = val;
+      else if (lower.includes("pizsama")) state.pizsama = val;
+      else if (lower.includes("korom") || lower.includes("köröm")) state.korom = val;
+      else if (lower.includes("ragtapasz")) state.ragtapasz = val;
+    }
+    return state;
+  }
+
+  function loadInitialState() {
+    const params = new URLSearchParams(window.location.search);
+    const urlData = params.get("data") || params.get("heti") || params.get("notes");
+    if (urlData) {
+      const parsed = parsePayload(urlData);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      return { state: parsed, source: "URL (?data=) paraméterből" };
+    }
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      if (saved) return { state: { ...parsePayload(""), ...saved }, source: "Helyi gyorsítótár (localStorage)" };
+    } catch (_) {}
+    return { state: parsePayload(""), source: "Nincs még elmentett dátum" };
+  }
+
+  let { state: taskDates, source: lastSource } = loadInitialState();
+
+  function saveLocal(sourceLabel) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(taskDates));
+    if (sourceLabel) lastSource = sourceLabel;
+    document.getElementById("rawPayloadArea").value = serializeState(taskDates);
+    document.getElementById("statusText").textContent = `Forrás: ${lastSource} • Ciklus: ${INTERVAL_DAYS} nap`;
+  }
+
+  function triggerShortcut(name, inputText) {
+    if (!name) return;
+    const url = `shortcuts://run-shortcut?name=${encodeURIComponent(name)}&input=${encodeURIComponent(inputText)}`;
+    window.location.href = url;
+  }
+
+  function getStatusBadge(lastIso) {
+    const elapsed = diffDaysFromToday(lastIso);
+    if (elapsed === null) {
+      return { text: "Nincs dátum", cls: "chip-none", sub: "Még nincs rögzítve" };
+    }
+    const remaining = INTERVAL_DAYS - elapsed;
+    if (remaining > 0) {
+      return {
+        text: `${remaining} nap múlva esedékes`,
+        cls: "chip-ok",
+        sub: `Utoljára: ${lastIso} (${elapsed} napja)`
+      };
+    }
+    if (remaining === 0) {
+      return {
+        text: "Ma esedékes",
+        cls: "chip-today",
+        sub: `Utoljára: ${lastIso} (7 napja)`
+      };
+    }
+    const overdue = Math.abs(remaining);
+    return {
+      text: `${overdue} napja késik`,
+      cls: "chip-late",
+      sub: `Utoljára: ${lastIso} (${elapsed} napja)`
+    };
+  }
+
+  function render() {
+    const container = document.getElementById("tasksContainer");
+    const today = todayIso();
+
+    container.innerHTML = TASKS.map(t => {
+      const val = taskDates[t.id] || "";
+      const badge = getStatusBadge(val);
+      const iconText = t.icon === "PJ" ? "👘" : t.icon;
+      return `
+        <section class="task-card">
+          <div class="task-top">
+            <div>
+              <div class="task-title">${iconText} ${t.label}</div>
+              <div class="task-meta">${badge.sub}</div>
+            </div>
+            <span class="chip ${badge.cls}">${badge.text}</span>
+          </div>
+          <div class="task-actions">
+            <button class="btn btn-primary" data-done="${t.id}">Ma elvégezve</button>
+            <input type="date" data-date="${t.id}" value="${val}" max="${today}" />
+          </div>
+        </section>
+      `;
+    }).join("");
+
+    container.querySelectorAll("[data-done]").forEach(btn => {
+      btn.onclick = () => {
+        const id = btn.getAttribute("data-done");
+        taskDates[id] = todayIso();
+        saveLocal("Mentve (most)");
+        render();
+        showToast("Elvégezve — szinkronizálás...");
+        triggerShortcut(SHORTCUT_SAVE_NAME, serializeState(taskDates));
+      };
+    });
+
+    container.querySelectorAll("[data-date]").forEach(inp => {
+      inp.onchange = () => {
+        const id = inp.getAttribute("data-date");
+        taskDates[id] = inp.value;
+        saveLocal("Dátum módosítva");
+        render();
+        showToast("Dátum mentve");
+      };
+    });
+
+    saveLocal();
+  }
+
+  document.getElementById("reloadFromShortcutBtn").onclick = () => {
+    triggerShortcut(SHORTCUT_LOAD_NAME, "load");
+  };
+
+  document.getElementById("syncToShortcutBtn").onclick = () => {
+    saveLocal("Jegyzetekbe küldve");
+    triggerShortcut(SHORTCUT_SAVE_NAME, serializeState(taskDates));
+  };
+
+  document.getElementById("copyPayloadBtn").onclick = async () => {
+    const payload = serializeState(taskDates);
+    try {
+      await navigator.clipboard.writeText(payload);
+      showToast("Másolva a vágólapra");
+    } catch (_) {
+      showToast("Másold ki a mezőből");
+    }
+  };
+
+  document.getElementById("applyRawBtn").onclick = () => {
+    const raw = document.getElementById("rawPayloadArea").value;
+    taskDates = parsePayload(raw);
+    saveLocal("Szövegből betöltve");
+    render();
+    showToast("Betöltve");
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>
