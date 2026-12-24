@@ -276,13 +276,19 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
       margin-bottom: 14px;
+    }
+
+    .card-header.compact-header {
+      margin-bottom: 0;
     }
 
     .card-title-group {
       display: flex;
       align-items: center;
       gap: 10px;
+      min-width: 0;
     }
 
     .icon-badge {
@@ -293,6 +299,7 @@
       align-items: center;
       justify-content: center;
       font-size: 16px;
+      flex-shrink: 0;
     }
 
     .badge-alarm { background: rgba(255, 159, 10, 0.16); color: var(--orange); }
@@ -306,6 +313,14 @@
       font-weight: 700;
       letter-spacing: -0.01em;
       color: var(--text);
+      white-space: nowrap;
+    }
+
+    .alarm-none-inline {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
     }
 
     .status-chip {
@@ -316,6 +331,7 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      flex-shrink: 0;
     }
 
     .chip-green { background: rgba(48, 209, 88, 0.16); color: var(--green); border: 1px solid rgba(48, 209, 88, 0.28); }
@@ -1967,8 +1983,17 @@
       </section>
     `;
 
-    const container = document.getElementById("appContainer");
-    container.innerHTML = `
+    const alarmCardHtml = alarm.noneInWeek ? `
+      <section class="card">
+        <div class="card-header compact-header">
+          <div class="card-title-group">
+            <div class="icon-badge badge-alarm">⏰</div>
+            <span class="card-title">Ébresztés</span>
+          </div>
+          <span class="alarm-none-inline">Nincsenek ébresztések</span>
+        </div>
+      </section>
+    ` : `
       <section class="card">
         <div class="card-header">
           <div class="card-title-group">
@@ -1978,7 +2003,7 @@
           <span class="status-chip ${alarm.chipClass}">${alarm.statusEmoji} ${alarm.statusLabel}</span>
         </div>
         <div class="alarm-hero">
-          <div class="alarm-time ${alarm.active ? "" : "off"}">${alarm.noneInWeek ? "Nincsenek ébresztések" : (alarm.active ? alarm.timeStr : "Nincs beállítva")}</div>
+          <div class="alarm-time ${alarm.active ? "" : "off"}">${alarm.active ? alarm.timeStr : "Nincs beállítva"}</div>
           ${alarm.diffText ? `<div class="alarm-countdown">${alarm.diffText}</div>` : ""}
         </div>
         ${(alarm.active && !alarm.isPast) ? `
@@ -1994,6 +2019,11 @@
           </div>
         ` : ""}
       </section>
+    `;
+
+    const container = document.getElementById("appContainer");
+    container.innerHTML = `
+      ${alarmCardHtml}
 
       <section class="card">
         <div class="card-header">
