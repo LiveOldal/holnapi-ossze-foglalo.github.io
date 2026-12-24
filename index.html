@@ -6,11 +6,12 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" id="appleStatusBar" />
   <meta name="apple-mobile-web-app-title" content="Összefoglaló" />
-  <meta name="theme-color" content="#050507" id="themeColorMeta" />
+  <meta name="theme-color" content="#090a0f" id="themeColorMeta" />
   <title>Napi összefoglaló</title>
   <style>
     :root {
-      --bg: #050507;
+      color-scheme: dark;
+      --bg: #090a0f;
       --card: rgba(28, 28, 32, 0.78);
       --card-solid: #1c1c20;
       --card-border: rgba(255, 255, 255, 0.09);
@@ -20,8 +21,8 @@
       --subtle-surface: rgba(255, 255, 255, 0.04);
       --subtle-border: rgba(255, 255, 255, 0.07);
       --week-box-bg: rgba(22, 22, 26, 0.65);
-      --glow-1: #5e5ce6;
-      --glow-2: #0a84ff;
+      --glow-1: rgba(37, 99, 235, 0.16);
+      --glow-2: rgba(56, 189, 248, 0.13);
       --glow-opacity: 0.22;
       --title-grad-top: #ffffff;
       --title-grad-bottom: #c7c7cc;
@@ -38,6 +39,7 @@
     }
 
     body.light-mode {
+      color-scheme: light;
       --bg: #f2f2f7;
       --card: rgba(255, 255, 255, 0.88);
       --card-solid: #ffffff;
@@ -48,8 +50,8 @@
       --subtle-surface: rgba(0, 0, 0, 0.035);
       --subtle-border: rgba(0, 0, 0, 0.07);
       --week-box-bg: #f8f9fc;
-      --glow-1: #64d2ff;
-      --glow-2: #bf5af2;
+      --glow-1: rgba(37, 99, 235, 0.11);
+      --glow-2: rgba(56, 189, 248, 0.12);
       --glow-opacity: 0.18;
       --title-grad-top: #111113;
       --title-grad-bottom: #3a3a3c;
@@ -72,7 +74,11 @@
     }
 
     body {
-      background-color: var(--bg);
+      background:
+        radial-gradient(circle at 15% -10%, var(--glow-1), transparent 45%),
+        radial-gradient(circle at 90% 10%, var(--glow-2), transparent 40%),
+        var(--bg);
+      background-attachment: fixed;
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
       line-height: 1.45;
@@ -957,7 +963,7 @@
     document.body.classList.toggle("light-mode", !isDark);
     const themeMeta = document.getElementById("themeColorMeta");
     const statusMeta = document.getElementById("appleStatusBar");
-    if (themeMeta) themeMeta.setAttribute("content", isDark ? "#050507" : "#f2f2f7");
+    if (themeMeta) themeMeta.setAttribute("content", isDark ? "#090a0f" : "#f2f2f7");
     if (statusMeta) statusMeta.setAttribute("content", isDark ? "black-translucent" : "default");
   }
 
@@ -1122,8 +1128,8 @@
     short_name: "Összefoglaló",
     start_url: ".",
     display: "standalone",
-    background_color: "#050507",
-    theme_color: "#050507",
+    background_color: "#090a0f",
+    theme_color: "#090a0f",
     icons: [{
       src: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='112' fill='%231c1c20'/><text x='256' y='325' font-size='240' text-anchor='middle'>🌙</text></svg>",
       sizes: "512x512",
