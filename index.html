@@ -1485,23 +1485,29 @@
     file: "adatok.txt"
   };
 
-  async function fetchFreshGymText() {
+    async function fetchFreshGymText() {
     const cacheBust = Date.now();
-    const rawUrl = `https://raw.githubusercontent.com/${GITHUB_GYM_CONFIG.owner}/${GITHUB_GYM_CONFIG.repo}/${GITHUB_GYM_CONFIG.branch}/${GITHUB_GYM_CONFIG.file}?t=${cacheBust}`;
+    const urls = [
+      `https://raw.githubusercontent.com/${GITHUB_GYM_CONFIG.owner}/${GITHUB_GYM_CONFIG.repo}/${GITHUB_GYM_CONFIG.branch}/${GITHUB_GYM_CONFIG.file}?t=${cacheBust}`,
+      `https://liveoldal.github.io/${GITHUB_GYM_CONFIG.repo}/${GITHUB_GYM_CONFIG.file}?t=${cacheBust}`
+    ];
 
-    const res = await fetch(rawUrl, {
-      cache: "no-store",
-      headers: {
-        "Cache-Control": "no-cache, no-store, must-revalidate",
-        "Pragma": "no-cache"
+    let lastErr = null;
+    for (const url of urls) {
+      try {
+        const res = await fetch(url, { cache: "no-store" });
+        if (res.ok) {
+          return await res.text();
+        }
+        lastErr = new Error(`HTTP ${res.status}`);
+      } catch (err) {
+        lastErr = err;
       }
-    });
-
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
     }
-    return await res.text();
+
+    throw lastErr || new Error("Nem sikerült lekérni az adatokat");
   }
+
 
   function processGym(gymRaw, ctx, fetchError = "") {
     const lines = (gymRaw || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
