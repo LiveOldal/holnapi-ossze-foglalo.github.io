@@ -1190,6 +1190,14 @@
     return { timeVal, enabledVal };
   }
 
+  function hasAnyEnabledAlarmInWeek(alarmsRaw) {
+    if (!alarmsRaw || !alarmsRaw.trim()) return false;
+    for (let dayIdx = 0; dayIdx < 7; dayIdx++) {
+      if (extractAlarmForDayIndex(alarmsRaw, dayIdx).enabledVal) return true;
+    }
+    return false;
+  }
+
   function computeEffectiveNow() {
     if (realNow.getHours() >= 12) return new Date(realNow);
 
@@ -1242,7 +1250,23 @@
   // 5. ÉBRESZTÉS FELDOLGOZÁSA
   // =========================================================================
   function processAlarm(alarmsRaw, ctx) {
+    const noneInWeek = !hasAnyEnabledAlarmInWeek(alarmsRaw);
     const { timeVal, enabledVal } = extractAlarmForDayIndex(alarmsRaw, ctx.targetDayIndex);
+
+    if (noneInWeek) {
+      return {
+        timeStr: "Nincsenek ébresztések",
+        rawTime: "",
+        diffText: "",
+        statusEmoji: "⚪️",
+        statusLabel: "Kikapcsolva",
+        chipClass: "chip-neutral",
+        totalMins: 0,
+        active: false,
+        noneInWeek: true,
+        isPast: false
+      };
+    }
 
     if (!timeVal || !enabledVal) {
       return {
@@ -1254,6 +1278,7 @@
         chipClass: "chip-neutral",
         totalMins: 0,
         active: false,
+        noneInWeek: false,
         isPast: false
       };
     }
@@ -1277,6 +1302,7 @@
         chipClass: "chip-neutral",
         totalMins: 0,
         active: true,
+        noneInWeek: false,
         isPast: true
       };
     }
@@ -1311,6 +1337,7 @@
       barColor,
       totalMins,
       active: true,
+      noneInWeek: false,
       isPast: false
     };
   }
@@ -1485,7 +1512,7 @@
     file: "adatok.txt"
   };
 
-    async function fetchFreshGymText() {
+  async function fetchFreshGymText() {
     const cacheBust = Date.now();
     const urls = [
       `https://raw.githubusercontent.com/${GITHUB_GYM_CONFIG.owner}/${GITHUB_GYM_CONFIG.repo}/${GITHUB_GYM_CONFIG.branch}/${GITHUB_GYM_CONFIG.file}?t=${cacheBust}`,
@@ -1507,7 +1534,6 @@
 
     throw lastErr || new Error("Nem sikerült lekérni az adatokat");
   }
-
 
   function processGym(gymRaw, ctx, fetchError = "") {
     const lines = (gymRaw || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
@@ -1952,8 +1978,8 @@
           <span class="status-chip ${alarm.chipClass}">${alarm.statusEmoji} ${alarm.statusLabel}</span>
         </div>
         <div class="alarm-hero">
-          <div class="alarm-time ${alarm.active ? "" : "off"}">${alarm.active ? alarm.timeStr : "Nincs beállítva"}</div>
-          <div class="alarm-countdown">${alarm.diffText}</div>
+          <div class="alarm-time ${alarm.active ? "" : "off"}">${alarm.noneInWeek ? "Nincsenek ébresztések" : (alarm.active ? alarm.timeStr : "Nincs beállítva")}</div>
+          ${alarm.diffText ? `<div class="alarm-countdown">${alarm.diffText}</div>` : ""}
         </div>
         ${(alarm.active && !alarm.isPast) ? `
           <div class="sleep-bar-wrap">
