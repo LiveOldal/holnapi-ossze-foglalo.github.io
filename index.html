@@ -1728,6 +1728,8 @@
       pullDone, pullNeeded,
       legDone,
       totalDone,
+      mandatoryRemaining,
+      remainingDaysInWeek,
       dayCards,
       todaySlot,
       todayWorkoutLabel,
@@ -1961,13 +1963,19 @@
       </div>`;
     }
 
-    let gymHeaderChip = `<span class="status-chip chip-neutral">GitHub • main</span>`;
+    const gymSummaryParts = [];
+    if (gym.totalDone > 0) gymSummaryParts.push(`${gym.totalDone} kész`);
+    if (gym.mandatoryRemaining > 0) gymSummaryParts.push(`${gym.mandatoryRemaining} szükséges`);
+    if (gym.remainingDaysInWeek > 0) gymSummaryParts.push(`${gym.remainingDaysInWeek} hátra`);
+    const gymSummaryText = gymSummaryParts.length > 0 ? gymSummaryParts.join(", ") : "GitHub • main";
+
+    let gymHeaderChip = `<span class="status-chip chip-neutral">${gymSummaryText}</span>`;
     if (gym.fetchError) {
       gymHeaderChip = `<span class="status-chip chip-red">⚠️ Hiba</span>`;
     } else if (gym.isWeekSuccess) {
-      gymHeaderChip = `<span class="status-chip chip-green">🟢 Cél teljesítve</span>`;
+      gymHeaderChip = `<span class="status-chip chip-green">🟢 ${gymSummaryText}</span>`;
     } else if (showFinalSundayStatus && !gym.isWeekSuccess) {
-      gymHeaderChip = `<span class="status-chip chip-red">🔴 Hiányos hét</span>`;
+      gymHeaderChip = `<span class="status-chip chip-red">🔴 ${gymSummaryText}</span>`;
     }
 
     const schoolCardHtml = ctx.breakActive ? "" : `
