@@ -1741,49 +1741,79 @@
     };
   }
 
+    // =========================================================================
+  // 9–11. GYORSÍTOTT HELY, IDŐJÁRÁS, GYM ÉS AZONNALI NAPVÁLTÁS
   // =========================================================================
-  // 9. AUTOMATIKUS HELYMEGHATÁROZÁS + IDŐJÁRÁS (OPEN-METEO)
-  // =========================================================================
-  function getCurrentLocation() {
-    const savedLoc = JSON.parse(localStorage.getItem("last_known_location") || "null");
-    const fallback = savedLoc || { lat: 47.4979, lon: 19.0402, isFallback: true };
+  const WEATHER_CACHE_KEY = "summary_weather_cache_v1";
+  const GYM_CACHE_KEY = "summary_gym_cache_v1";
 
-    if (!("geolocation" in navigator)) {
-      return Promise.resolve(fallback);
-    }
+  let cachedLocation = JSON.parse(localStorage.getItem("last_known_location") || "null");
+  let cachedGym = { text: localStorage.getItem(GYM_CACHE_KEY) || "", error: "", ts: 0 };
+  const weatherCache = new Map();
+  let isRefreshing = false;
+
+  function getCurrentLocationFast() {
+    const fallback = cachedLocation || { lat: 47.4979, lon: 19.0402, isFallback: true };
+    if (!("geolocation" in navigator)) return Promise.resolve(fallback);
 
     return new Promise(resolve => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) { settled = true; resolve(fallback); }
+      }, 2500);
+
       navigator.geolocation.getCurrentPosition(
         pos => {
-          const loc = {
-            lat: pos.coords.latitude,
-            lon: pos.coords.longitude,
-            isFallback: false
-          };
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          const loc = { lat: pos.coords.latitude, lon: pos.coords.longitude, isFallback: false };
+          cachedLocation = loc;
           localStorage.setItem("last_known_location", JSON.stringify({ lat: loc.lat, lon: loc.lon }));
           resolve(loc);
         },
-        () => resolve(fallback),
-        { enableHighAccuracy: true, timeout: 6000, maximumAge: 0 }
+        () => {
+          if (!settled) { settled = true; clearTimeout(timer); resolve(fallback); }
+        },
+        { enableHighAccuracy: false, timeout: 2400, maximumAge: 300000 }
       );
     });
   }
 
-  async function fetchWeather(loc, ctx) {
-    const latitude = loc.lat;
-    const longitude = loc.lon;
+  function getWeatherCacheKey(loc, ctx) {
+    const d = toIsoDateOnly(ctx.targetDate);
+    return `${loc.lat.toFixed(2)},${loc.lon.toFixed(2)}_${d}`;
+  }
 
+  function readPersistedWeather(key) {
+    try {
+      const all = JSON.parse(localStorage.getItem(WEATHER_CACHE_KEY) || "{}");
+      const entry = all[key];
+      if (entry && Date.now() - entry.ts < 30 * 60 * 1000) return entry.data;
+    } catch (e) {}
+    return null;
+  }
+
+  function writePersistedWeather(key, data) {
+    try {
+      const all = JSON.parse(localStorage.getItem(WEATHER_CACHE_KEY) || "{}");
+      all[key] = { ts: Date.now(), data };
+      localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify(all));
+    } catch (e) {}
+  }
+
+  async function fetchWeather(loc, ctx) {
+    const key = getWeatherCacheKey(loc, ctx);
     const yyyy = ctx.targetDate.getFullYear();
     const mm = String(ctx.targetDate.getMonth() + 1).padStart(2, "0");
     const dd = String(ctx.targetDate.getDate()).padStart(2, "0");
     const dateStr = `${yyyy}-${mm}-${dd}`;
-
     const locBadge = loc.isFallback ? "📵 Utolsó helyzet" : "📍 Jelenlegi helyzet";
 
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&hourly=temperature_2m,precipitation,snowfall,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_sum,snowfall_sum&timezone=auto&start_date=${dateStr}&end_date=${dateStr}`;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&hourly=temperature_2m,precipitation,snowfall,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_sum,snowfall_sum&timezone=auto&start_date=${dateStr}&end_date=${dateStr}`;
 
     try {
-      const res = await fetch(url, { cache: "no-store" });
+      const res = await fetch(url);
       if (!res.ok) throw new Error("Weather API error");
       const data = await res.json();
 
@@ -1794,8 +1824,8 @@
 
       let maxTemp = -999, maxTime = "12:00";
       let minTemp = 999, minTime = "04:00";
-      let precipHours = [];
-      let snowHours = [];
+      const precipHours = [];
+      const snowHours = [];
 
       for (let i = 0; i < hourlyTimes.length; i++) {
         const t = hourlyTemps[i];
@@ -1833,54 +1863,36 @@
         warning = "⚠️ Figyelmeztetés szélsőséges időjárásra";
       }
 
-      return {
-        emoji,
-        descText,
-        maxTemp: Math.round(maxTemp),
-        maxTime,
-        minTemp: Math.round(minTemp),
-        minTime,
-        sunrise,
-        sunset,
-        warning,
-        locLabel: locBadge
+      const result = {
+        emoji, descText,
+        maxTemp: Math.round(maxTemp), maxTime,
+        minTemp: Math.round(minTemp), minTime,
+        sunrise, sunset, warning, locLabel: locBadge
       };
+      weatherCache.set(key, result);
+      writePersistedWeather(key, result);
+      return result;
     } catch (err) {
-      return {
-        emoji: "🌥️",
-        descText: "Időjárás adat nem elérhető",
-        maxTemp: "-",
-        maxTime: "--:--",
-        minTemp: "-",
-        minTime: "--:--",
-        sunrise: "--:--",
-        sunset: "--:--",
-        warning: "",
-        locLabel: "📵 Utolsó helyzet"
+      return weatherCache.get(key) || readPersistedWeather(key) || {
+        emoji: "🌥️", descText: "Időjárás adat nem elérhető",
+        maxTemp: "-", maxTime: "--:--", minTemp: "-", minTime: "--:--",
+        sunrise: "--:--", sunset: "--:--", warning: "", locLabel: locBadge
       };
     }
   }
 
-  // =========================================================================
-  // 10. RING DIAGRAM SEGÉDFÜGGVÉNY (GYM)
-  // =========================================================================
   function renderGymRing(title, done, target, color, subText) {
     const radius = 22;
     const circumference = 2 * Math.PI * radius;
-    const ratio = Math.min(1, done / target);
-    const offset = circumference * (1 - ratio);
-
+    const offset = circumference * (1 - Math.min(1, done / target));
     return `
       <div class="gym-ring-card">
         <div class="ring-wrapper">
           <svg class="ring-svg" viewBox="0 0 56 56">
             <circle class="ring-bg" cx="28" cy="28" r="${radius}" />
-            <circle class="ring-fg" cx="28" cy="28" r="${radius}"
-              stroke="${color}"
-              stroke-dasharray="${circumference}"
-              stroke-dashoffset="${offset}" />
+            <circle class="ring-fg" cx="28" cy="28" r="${radius}" stroke="${color}" stroke-dasharray="${circumference}" stroke-dashoffset="${offset}" />
           </svg>
-          <div class="ring-center-text" style="color:${done >= target ? color : 'var(--text)'}">${done}/${target}</div>
+          <div class="ring-center-text" style="color:${done >= target ? color : "var(--text)"}">${done}/${target}</div>
         </div>
         <div class="gym-split-name">${title}</div>
         <div class="gym-split-sub">${subText}</div>
@@ -1888,19 +1900,16 @@
     `;
   }
 
-  // =========================================================================
-  // 11. RENDERELÉS
-  // =========================================================================
-  let cachedLocation = null;
-
   function updateSwitcherButtons() {
     document.getElementById("tabTodayBtn").classList.toggle("active", viewMode === "today");
     document.getElementById("tabTomorrowBtn").classList.toggle("active", viewMode === "tomorrow");
   }
 
-  async function renderApp() {
+  function renderView() {
     updateSwitcherButtons();
     const ctx = getTargetContext();
+    const loc = cachedLocation || { lat: 47.4979, lon: 19.0402, isFallback: true };
+    const wKey = getWeatherCacheKey(loc, ctx);
 
     document.getElementById("targetDateBadge").textContent =
       `${ctx.targetDate.getFullYear()}. ${HU_MONTHS[ctx.targetDate.getMonth()]} ${ctx.targetDate.getDate()}. • ${ctx.targetDayName}`;
@@ -1910,26 +1919,16 @@
     const alarm = processAlarm(parsedInput.alarmsRaw, ctx);
     const events = processEvents(parsedInput.eventsRaw, ctx);
     const schedule = getSchedule(ctx.targetDayIndex);
-
-    let gymText = "";
-    let gymFetchError = "";
-    try {
-      gymText = await fetchFreshGymText();
-    } catch (err) {
-      gymFetchError = `GitHub adatok nem érhetők el (${err.message || "hálózati hiba"})`;
-    }
-    const gym = processGym(gymText, ctx, gymFetchError);
-
-    if (!cachedLocation) {
-      cachedLocation = await getCurrentLocation();
-    }
-    const weather = await fetchWeather(cachedLocation, ctx);
+    const gym = processGym(cachedGym.text, ctx, cachedGym.error);
+    const weather = weatherCache.get(wKey) || readPersistedWeather(wKey) || {
+      emoji: "⏳", descText: "Időjárás frissítése...",
+      maxTemp: "-", maxTime: "--:--", minTemp: "-", minTime: "--:--",
+      sunrise: "--:--", sunset: "--:--", warning: "",
+      locLabel: loc.isFallback ? "📵 Utolsó helyzet" : "📍 Jelenlegi helyzet"
+    };
 
     const sleepPct = (alarm.active && !alarm.isPast) ? Math.min(100, Math.round((alarm.totalMins / (9 * 60)) * 100)) : 0;
-
-    const showFinalSundayStatus =
-      ctx.isActualSunday && (viewMode === "tomorrow" || !gym.dependsOnSundayToday);
-
+    const showFinalSundayStatus = ctx.isActualSunday && (viewMode === "tomorrow" || !gym.dependsOnSundayToday);
     const showGymRings = !showFinalSundayStatus;
 
     let gymBottomBanner = "";
@@ -1939,26 +1938,17 @@
       </div>`;
     } else if (ctx.isActualSunday && viewMode === "today" && gym.dependsOnSundayToday) {
       gymBottomBanner = `<div class="gym-banner conditional">
-        <div>
-          <span class="rec-tag">💡 Vasárnapi edzésajánlat</span>
-          <span class="rec-value">Sikeres hét (mai ${gym.sundayNeededWorkout} day-jel együtt)</span>
-        </div>
+        <div><span class="rec-tag">💡 Vasárnapi edzésajánlat</span><span class="rec-value">Sikeres hét (mai ${gym.sundayNeededWorkout} day-jel együtt)</span></div>
         <span style="font-size:24px;">🔥</span>
       </div>`;
     } else if (viewMode === "today") {
       gymBottomBanner = `<div class="gym-banner recommend">
-        <div>
-          <span class="rec-tag">🏋️ Mai edzés</span>
-          <span class="rec-value">${gym.todayWorkoutLabel}</span>
-        </div>
+        <div><span class="rec-tag">🏋️ Mai edzés</span><span class="rec-value">${gym.todayWorkoutLabel}</span></div>
         <span style="font-size:24px;">${gym.todaySlot ? "💪" : "⏳"}</span>
       </div>`;
     } else {
       gymBottomBanner = `<div class="gym-banner recommend">
-        <div>
-          <span class="rec-tag">💡 Holnapi edzésajánlat</span>
-          <span class="rec-value">${gym.recommendation} day</span>
-        </div>
+        <div><span class="rec-tag">💡 Holnapi edzésajánlat</span><span class="rec-value">${gym.recommendation} day</span></div>
         <span style="font-size:24px;">${gym.recommendation === "Rest" ? "🧘‍♂️" : "🔥"}</span>
       </div>`;
     }
@@ -1970,28 +1960,18 @@
     const gymSummaryText = gymSummaryParts.length > 0 ? gymSummaryParts.join(", ") : "GitHub • main";
 
     let gymHeaderChip = `<span class="status-chip chip-neutral">${gymSummaryText}</span>`;
-    if (gym.fetchError) {
-      gymHeaderChip = `<span class="status-chip chip-red">⚠️ Hiba</span>`;
-    } else if (gym.isWeekSuccess) {
-      gymHeaderChip = `<span class="status-chip chip-green">🟢 ${gymSummaryText}</span>`;
-    } else if (showFinalSundayStatus && !gym.isWeekSuccess) {
-      gymHeaderChip = `<span class="status-chip chip-red">🔴 ${gymSummaryText}</span>`;
-    }
+    if (gym.fetchError) gymHeaderChip = `<span class="status-chip chip-red">⚠️ Hiba</span>`;
+    else if (gym.isWeekSuccess) gymHeaderChip = `<span class="status-chip chip-green">🟢 ${gymSummaryText}</span>`;
+    else if (showFinalSundayStatus && !gym.isWeekSuccess) gymHeaderChip = `<span class="status-chip chip-red">🔴 ${gymSummaryText}</span>`;
 
     const schoolCardHtml = ctx.breakActive ? "" : `
       <section class="card">
         <div class="card-header">
-          <div class="card-title-group">
-            <div class="icon-badge badge-school">📚</div>
-            <span class="card-title">Tanórák</span>
-          </div>
+          <div class="card-title-group"><div class="icon-badge badge-school">📚</div><span class="card-title">Tanórák</span></div>
           <span class="status-chip chip-neutral">${ctx.targetDayName}</span>
         </div>
         <div class="school-content">
-          <div>
-            <div class="school-type">${schedule.type}</div>
-            <div class="school-sub">${schedule.hasSchool ? "Órarend szerinti beosztás" : "Nincsenek tanórák"}</div>
-          </div>
+          <div><div class="school-type">${schedule.type}</div><div class="school-sub">${schedule.hasSchool ? "Órarend szerinti beosztás" : "Nincsenek tanórák"}</div></div>
           ${schedule.hasSchool ? `<div class="lesson-count-box">${schedule.count}</div>` : ""}
         </div>
       </section>
@@ -2000,174 +1980,102 @@
     const alarmCardHtml = alarm.noneInWeek ? `
       <section class="card">
         <div class="card-header compact-header">
-          <div class="card-title-group">
-            <div class="icon-badge badge-alarm">⏰</div>
-            <span class="card-title">Ébresztés</span>
-          </div>
+          <div class="card-title-group"><div class="icon-badge badge-alarm">⏰</div><span class="card-title">Ébresztés</span></div>
           <span class="alarm-none-inline">Nincsenek ébresztések</span>
         </div>
       </section>
     ` : `
       <section class="card">
         <div class="card-header">
-          <div class="card-title-group">
-            <div class="icon-badge badge-alarm">⏰</div>
-            <span class="card-title">Ébresztés</span>
-          </div>
+          <div class="card-title-group"><div class="icon-badge badge-alarm">⏰</div><span class="card-title">Ébresztés</span></div>
           <span class="status-chip ${alarm.chipClass}">${alarm.statusEmoji} ${alarm.statusLabel}</span>
         </div>
         <div class="alarm-hero">
           <div class="alarm-time ${alarm.active ? "" : "off"}">${alarm.active ? alarm.timeStr : "Nincs beállítva"}</div>
           ${alarm.diffText ? `<div class="alarm-countdown">${alarm.diffText}</div>` : ""}
         </div>
-        ${(alarm.active && !alarm.isPast) ? `
-          <div class="sleep-bar-wrap">
-            <div class="sleep-bar-track">
-              <div class="sleep-bar-fill" style="width:${sleepPct}%; background:${alarm.barColor};"></div>
-            </div>
-            <div class="sleep-bar-labels">
-              <span>0 óra</span>
-              <span>7 óra</span>
-              <span>8+ óra</span>
-            </div>
-          </div>
-        ` : ""}
+        ${(alarm.active && !alarm.isPast) ? `<div class="sleep-bar-wrap"><div class="sleep-bar-track"><div class="sleep-bar-fill" style="width:${sleepPct}%; background:${alarm.barColor};"></div></div><div class="sleep-bar-labels"><span>0 óra</span><span>7 óra</span><span>8+ óra</span></div></div>` : ""}
       </section>
     `;
 
-    const container = document.getElementById("appContainer");
-    container.innerHTML = `
+    document.getElementById("appContainer").innerHTML = `
       ${alarmCardHtml}
-
       <section class="card">
         <div class="card-header">
-          <div class="card-title-group">
-            <div class="icon-badge badge-event">📆</div>
-            <span class="card-title">Események</span>
-          </div>
+          <div class="card-title-group"><div class="icon-badge badge-event">📆</div><span class="card-title">Események</span></div>
           <span class="status-chip ${events.length > 0 ? "chip-neutral" : "chip-green"}">${events.length} db</span>
         </div>
-        ${events.length === 0
-          ? `<div class="empty-state">Szabad nap, nincsenek események</div>`
-          : `<ul class="event-list">
-              ${events.map(e => `
-                <li class="event-item ${e.type}">
-                  <span class="event-time-badge">${escapeHtml(e.badge)}</span>
-                  <span class="event-title-text">${escapeHtml(e.title)}</span>
-                </li>
-              `).join("")}
-            </ul>`
-        }
+        ${events.length === 0 ? `<div class="empty-state">Szabad nap, nincsenek események</div>`
+          : `<ul class="event-list">${events.map(e => `<li class="event-item ${e.type}"><span class="event-time-badge">${escapeHtml(e.badge)}</span><span class="event-title-text">${escapeHtml(e.title)}</span></li>`).join("")}</ul>`}
       </section>
-
       ${schoolCardHtml}
-
       <section class="card weather-card">
         <div class="card-header">
-          <div class="card-title-group">
-            <div class="icon-badge badge-weather">🌡️</div>
-            <span class="card-title">Időjárás</span>
-          </div>
+          <div class="card-title-group"><div class="icon-badge badge-weather">🌡️</div><span class="card-title">Időjárás</span></div>
           <span class="status-chip chip-neutral">${weather.locLabel}</span>
         </div>
-        <div class="weather-top">
-          <div class="weather-hero-left">
-            <div class="weather-big-emoji">${weather.emoji}</div>
-            <div>
-              <div class="weather-desc">${weather.descText}</div>
-              <div class="weather-loc-sub">Napkelte ${weather.sunrise} • Napnyugta ${weather.sunset}</div>
-            </div>
-          </div>
-        </div>
+        <div class="weather-top"><div class="weather-hero-left"><div class="weather-big-emoji">${weather.emoji}</div><div><div class="weather-desc">${weather.descText}</div><div class="weather-loc-sub">Napkelte ${weather.sunrise} • Napnyugta ${weather.sunset}</div></div></div></div>
         <div class="weather-metrics">
-          <div class="metric-tile">
-            <div class="metric-label">🔺 Maximum</div>
-            <div class="metric-val" style="color:var(--orange)">${weather.maxTemp} ℃</div>
-            <div class="metric-time">${weather.maxTime}</div>
-          </div>
-          <div class="metric-tile">
-            <div class="metric-label">🔻 Minimum</div>
-            <div class="metric-val" style="color:var(--cyan)">${weather.minTemp} ℃</div>
-            <div class="metric-time">${weather.minTime}</div>
-          </div>
-          <div class="metric-tile">
-            <div class="metric-label">🌅 Nappal</div>
-            <div class="metric-val" style="font-size:13px; padding-top:3px;">${weather.sunrise}</div>
-            <div class="metric-time">→ ${weather.sunset}</div>
-          </div>
+          <div class="metric-tile"><div class="metric-label">🔺 Maximum</div><div class="metric-val" style="color:var(--orange)">${weather.maxTemp} ℃</div><div class="metric-time">${weather.maxTime}</div></div>
+          <div class="metric-tile"><div class="metric-label">🔻 Minimum</div><div class="metric-val" style="color:var(--cyan)">${weather.minTemp} ℃</div><div class="metric-time">${weather.minTime}</div></div>
+          <div class="metric-tile"><div class="metric-label">🌅 Nappal</div><div class="metric-val" style="font-size:13px; padding-top:3px;">${weather.sunrise}</div><div class="metric-time">→ ${weather.sunset}</div></div>
         </div>
         ${weather.warning ? `<div class="weather-alert">${weather.warning}</div>` : ""}
       </section>
-
       <section class="card">
         <div class="card-header">
-          <div class="card-title-group">
-            <div class="icon-badge badge-gym">🏋️</div>
-            <span class="card-title">GYM</span>
-          </div>
+          <div class="card-title-group"><div class="icon-badge badge-gym">🏋️</div><span class="card-title">GYM</span></div>
           ${gymHeaderChip}
         </div>
-
-        ${showGymRings ? `
-          <div class="gym-rings-grid">
-            ${renderGymRing("Push", gym.pushDone, 2, "var(--green)", gym.pushNeeded > 0 ? `${gym.pushNeeded} szükséges` : "Kész")}
-            ${renderGymRing("Pull", gym.pullDone, 2, "var(--accent)", gym.pullNeeded > 0 ? `${gym.pullNeeded} szükséges` : "Kész")}
-            ${renderGymRing("Leg", gym.legDone, 1, "var(--purple)", gym.legDone === 0 ? "Opcionális" : "Kész")}
-          </div>
-        ` : ""}
-
+        ${showGymRings ? `<div class="gym-rings-grid">${renderGymRing("Push", gym.pushDone, 2, "var(--green)", gym.pushNeeded > 0 ? `${gym.pushNeeded} szükséges` : "Kész")}${renderGymRing("Pull", gym.pullDone, 2, "var(--accent)", gym.pullNeeded > 0 ? `${gym.pullNeeded} szükséges` : "Kész")}${renderGymRing("Leg", gym.legDone, 1, "var(--purple)", gym.legDone === 0 ? "Opcionális" : "Kész")}</div>` : ""}
         <div class="week-box">
-          <div class="week-box-header">
-            <span>HETI NÉZET</span>
-            <span class="week-count-badge">${gym.totalDone} / 5 EDZÉS</span>
-          </div>
-          <div class="week-pills-grid">
-            ${gym.dayCards.map(d => `
-              <div class="day-pill ${d.cls}">
-                <span class="day-pill-name">${d.label}</span>
-                <div class="day-circle">${d.circleContent}</div>
-                <span class="day-pill-sub">${d.subLabel || ""}</span>
-              </div>
-            `).join("")}
-          </div>
+          <div class="week-box-header"><span>HETI NÉZET</span><span class="week-count-badge">${gym.totalDone} / 5 EDZÉS</span></div>
+          <div class="week-pills-grid">${gym.dayCards.map(d => `<div class="day-pill ${d.cls}"><span class="day-pill-name">${d.label}</span><div class="day-circle">${d.circleContent}</div><span class="day-pill-sub">${d.subLabel || ""}</span></div>`).join("")}</div>
         </div>
-
         ${gymBottomBanner}
         ${gym.fetchError ? `<div class="gym-error-note">${escapeHtml(gym.fetchError)}</div>` : ""}
       </section>
     `;
 
-    const dataSrc = loadedFromUrl
-      ? "Shortcut linkből frissítve"
-      : (rawDataParam || localStorage.getItem("last_shortcut_data") || localStorage.getItem("last_shortcut_params"))
-        ? "Utolsó mentett adatok"
-        : "Várakozás a ?data= linkre";
-
-    const gymSrc = gym.fetchError ? "GYM: hiba" : "GYM: GitHub (friss)";
+    const dataSrc = loadedFromUrl ? "Shortcut linkből frissítve" : (rawDataParam || localStorage.getItem("last_shortcut_data") || localStorage.getItem("last_shortcut_params")) ? "Utolsó mentett adatok" : "Várakozás a ?data= linkre";
+    const gymSrc = gym.fetchError ? "GYM: hiba" : "GYM: GitHub";
     const themeLabel = darkMediaQuery.matches ? "Sötét téma" : "Világos téma";
     const graceNote = isTreatedAsYesterday ? " • Éjfél utáni tegnapi ablak aktív" : "";
     const breakNote = ctx.breakActive ? " • Iskolai szünet (tanórák rejtve)" : "";
     document.getElementById("sourceStatus").textContent = `${dataSrc} • ${gymSrc} • ${themeLabel} • ${weather.locLabel}${graceNote}${breakNote}`;
 
-    document.getElementById("tabTodayBtn").onclick = () => {
-      viewMode = "today";
-      renderApp();
-    };
+    document.getElementById("tabTodayBtn").onclick = () => { viewMode = "today"; renderView(); refreshRemoteData(false); };
+    document.getElementById("tabTomorrowBtn").onclick = () => { viewMode = "tomorrow"; renderView(); refreshRemoteData(false); };
+  }
 
-    document.getElementById("tabTomorrowBtn").onclick = () => {
-      viewMode = "tomorrow";
-      renderApp();
-    };
+  async function refreshRemoteData(forceGym = true) {
+    if (isRefreshing) return;
+    isRefreshing = true;
+    const ctx = getTargetContext();
+    const locPromise = getCurrentLocationFast();
+    const gymPromise = (forceGym || Date.now() - cachedGym.ts > 60000)
+      ? fetchFreshGymText().then(text => {
+          cachedGym = { text, error: "", ts: Date.now() };
+          localStorage.setItem(GYM_CACHE_KEY, text);
+        }).catch(err => {
+          cachedGym.error = `GitHub adatok nem érhetők el (${err.message || "hálózati hiba"})`;
+        })
+      : Promise.resolve();
+
+    const [loc] = await Promise.all([locPromise, gymPromise]);
+    await fetchWeather(loc, ctx);
+    isRefreshing = false;
+    renderView();
   }
 
   function escapeHtml(str) {
-    return str.replace(/[&<>"']/g, m => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-    }[m]));
+    return str.replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
   }
 
-  renderApp();
+  renderView();
+  refreshRemoteData(true);
 })();
+
 </script>
 </body>
 </html>
