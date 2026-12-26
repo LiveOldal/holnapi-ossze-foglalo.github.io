@@ -1954,9 +1954,9 @@
     }
 
     const gymSummaryParts = [];
-    if (gym.totalDone > 0) gymSummaryParts.push(`${gym.totalDone} kész`);
-    if (gym.mandatoryRemaining > 0) gymSummaryParts.push(`${gym.mandatoryRemaining} szükséges`);
-    if (gym.remainingDaysInWeek > 0) gymSummaryParts.push(`${gym.remainingDaysInWeek} hátra`);
+    if (gym.totalDone > 0) gymSummaryParts.push(`${gym.totalDone} Kész`);
+    if (gym.mandatoryRemaining > 0) gymSummaryParts.push(`${gym.mandatoryRemaining} Szükséges`);
+    if (gym.remainingDaysInWeek > 0) gymSummaryParts.push(`${gym.remainingDaysInWeek} Hátra`);
     const gymSummaryText = gymSummaryParts.length > 0 ? gymSummaryParts.join(", ") : "GitHub • main";
 
     let gymHeaderChip = `<span class="status-chip chip-neutral">${gymSummaryText}</span>`;
@@ -2027,7 +2027,7 @@
           <div class="card-title-group"><div class="icon-badge badge-gym">🏋️</div><span class="card-title">GYM</span></div>
           ${gymHeaderChip}
         </div>
-        ${showGymRings ? `<div class="gym-rings-grid">${renderGymRing("Push", gym.pushDone, 2, "var(--green)", gym.pushNeeded > 0 ? `${gym.pushNeeded} szükséges` : "Kész")}${renderGymRing("Pull", gym.pullDone, 2, "var(--accent)", gym.pullNeeded > 0 ? `${gym.pullNeeded} szükséges` : "Kész")}${renderGymRing("Leg", gym.legDone, 1, "var(--purple)", gym.legDone === 0 ? "Opcionális" : "Kész")}</div>` : ""}
+        ${showGymRings ? `<div class="gym-rings-grid">${renderGymRing("Push", gym.pushDone, 2, "var(--green)", gym.pushNeeded > 0 ? `${gym.pushNeeded} Szükséges` : "Kész")}${renderGymRing("Pull", gym.pullDone, 2, "var(--accent)", gym.pullNeeded > 0 ? `${gym.pullNeeded} Szükséges` : "Kész")}${renderGymRing("Leg", gym.legDone, 1, "var(--purple)", gym.legDone === 0 ? "Opcionális" : "Kész")}</div>` : ""}
         <div class="week-box">
           <div class="week-box-header"><span>HETI NÉZET</span><span class="week-count-badge">${gym.totalDone} / 5 EDZÉS</span></div>
           <div class="week-pills-grid">${gym.dayCards.map(d => `<div class="day-pill ${d.cls}"><span class="day-pill-name">${d.label}</span><div class="day-circle">${d.circleContent}</div><span class="day-pill-sub">${d.subLabel || ""}</span></div>`).join("")}</div>
