@@ -164,6 +164,11 @@
       font-variant-numeric: tabular-nums;
     }
 
+    .updated-chip.error {
+      color: var(--red);
+      border-color: rgba(255, 69, 58, 0.35);
+    }
+
     .mode-switcher-bar {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -903,7 +908,6 @@
     };
   }
 
-  // Gyorsítótárazott induló állapot, hogy az első render azonnali legyen
   const savedNapi = localStorage.getItem(NAPI_CACHE_KEY);
   if (savedNapi) {
     parsedInput = parseNapiTxt(savedNapi);
@@ -911,9 +915,11 @@
 
   async function fetchFreshNapiText() {
     const t = Date.now();
+    const { owner, repo, branch, file } = GITHUB_NAPI_CONFIG;
     const urls = [
-      `https://raw.githubusercontent.com/${GITHUB_NAPI_CONFIG.owner}/${GITHUB_NAPI_CONFIG.repo}/${GITHUB_NAPI_CONFIG.branch}/${GITHUB_NAPI_CONFIG.file}?t=${t}`,
-      `https://liveoldal.github.io/${GITHUB_NAPI_CONFIG.file}?t=${t}`
+      `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${file}?t=${t}`,
+      `https://cdn.jsdelivr.net/gh/${owner}/${repo}@${branch}/${file}?t=${t}`,
+      `https://liveoldal.github.io/${repo}/${file}?t=${t}`
     ];
 
     let lastErr = null;
@@ -1058,7 +1064,7 @@
   const effectiveNow = computeEffectiveNow();
   const isTreatedAsYesterday = effectiveNow.getDate() !== realNow.getDate();
 
-  let viewMode = "tomorrow"; // "today" | "tomorrow"
+  let viewMode = "tomorrow";
 
   function getTargetContext() {
     const baseDay = new Date(effectiveNow);
@@ -1345,9 +1351,11 @@
 
   async function fetchFreshGymText() {
     const cacheBust = Date.now();
+    const { owner, repo, branch, file } = GITHUB_GYM_CONFIG;
     const urls = [
-      `https://raw.githubusercontent.com/${GITHUB_GYM_CONFIG.owner}/${GITHUB_GYM_CONFIG.repo}/${GITHUB_GYM_CONFIG.branch}/${GITHUB_GYM_CONFIG.file}?t=${cacheBust}`,
-      `https://liveoldal.github.io/${GITHUB_GYM_CONFIG.repo}/${GITHUB_GYM_CONFIG.file}?t=${cacheBust}`
+      `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${file}?t=${cacheBust}`,
+      `https://cdn.jsdelivr.net/gh/${owner}/${repo}@${branch}/${file}?t=${cacheBust}`,
+      `https://liveoldal.github.io/${repo}/${file}?t=${cacheBust}`
     ];
 
     let lastErr = null;
@@ -1722,8 +1730,18 @@
       `${ctx.targetDate.getFullYear()}. ${HU_MONTHS[ctx.targetDate.getMonth()]} ${ctx.targetDate.getDate()}. • ${ctx.targetDayName}`;
     document.getElementById("pageTitle").textContent =
       viewMode === "today" ? "Mai összefoglaló" : "Holnapi összefoglaló";
-    document.getElementById("lastModifiedBadge").textContent =
-      parsedInput.lastModifiedText ? `Módosítva: ${parsedInput.lastModifiedText}` : "Módosítva: —";
+
+    const badgeEl = document.getElementById("lastModifiedBadge");
+    if (parsedInput.lastModifiedText) {
+      badgeEl.textContent = `Módosítva: ${parsedInput.lastModifiedText}`;
+      badgeEl.classList.remove("error");
+    } else if (napiFetchError) {
+      badgeEl.textContent = `Hiba: ${napiFetchError}`;
+      badgeEl.classList.add("error");
+    } else {
+      badgeEl.textContent = "Módosítva: —";
+      badgeEl.classList.remove("error");
+    }
 
     const alarm = processAlarm(parsedInput.alarmsRaw, ctx);
     const events = processEvents(parsedInput.eventsRaw, ctx);
