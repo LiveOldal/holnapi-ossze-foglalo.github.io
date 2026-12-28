@@ -157,6 +157,13 @@
       border-color: rgba(0, 122, 255, 0.2);
     }
 
+    .header-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
     h1 {
       font-size: 28px;
       font-weight: 800;
@@ -165,6 +172,24 @@
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       line-height: 1.15;
+    }
+
+    .reload-btn {
+      border: 1px solid var(--card-border);
+      background: var(--card);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .reload-btn:disabled {
+      opacity: 0.6;
     }
 
     .updated-chip {
@@ -869,6 +894,7 @@
       color: var(--text-muted);
       text-align: center;
       margin-top: 16px;
+      word-break: break-word;
     }
   </style>
 </head>
@@ -879,7 +905,10 @@
       <div class="date-pill" id="targetDateBadge">Betöltés...</div>
       <div class="updated-chip" id="lastModifiedBadge">Módosítva: —</div>
     </div>
-    <h1 id="pageTitle">Napi összefoglaló</h1>
+    <div class="header-title-row">
+      <h1 id="pageTitle">Napi összefoglaló</h1>
+      <button class="reload-btn" id="manualReloadBtn" type="button">↻ Frissítés</button>
+    </div>
   </header>
 
   <div class="mode-switcher-bar" role="tablist" aria-label="Nap kiválasztása">
@@ -894,7 +923,7 @@
 <script>
 (() => {
   // =========================================================================
-  // 0A. ZOOM TILTÁSA (GESTURE, DBLCLICK, PINCH, CTRL+WHEEL)
+  // 0A. ZOOM TILTÁSA
   // =========================================================================
   ["gesturestart", "gesturechange", "gestureend"].forEach(evt => {
     document.addEventListener(evt, e => e.preventDefault(), { passive: false });
@@ -903,16 +932,12 @@
   let lastTouchEnd = 0;
   document.addEventListener("touchend", e => {
     const now = Date.now();
-    if (now - lastTouchEnd <= 300) {
-      e.preventDefault();
-    }
+    if (now - lastTouchEnd <= 300) e.preventDefault();
     lastTouchEnd = now;
   }, { passive: false });
 
   document.addEventListener("touchmove", e => {
-    if (e.touches && e.touches.length > 1) {
-      e.preventDefault();
-    }
+    if (e.touches && e.touches.length > 1) e.preventDefault();
   }, { passive: false });
 
   document.addEventListener("dblclick", e => e.preventDefault(), { passive: false });
@@ -922,7 +947,7 @@
   }, { passive: false });
 
   // =========================================================================
-  // 0B. ESZKÖZ MEGJELENÉS (DARK / LIGHT MODE) AUTOMATIKUS KÖVETÉSE
+  // 0B. ESZKÖZ MEGJELENÉS (DARK / LIGHT MODE)
   // =========================================================================
   const darkMediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
@@ -938,7 +963,7 @@
   darkMediaQuery.addEventListener("change", e => applyDeviceTheme(e.matches));
 
   // =========================================================================
-  // 1. NAPI.TXT BEOLVASÁSA GITHUB REPOBÓL (DND NÉLKÜL)
+  // 1. NAPI.TXT BEOLVASÁSA (GITHUB API -> RAW -> JSDELIVR -> PAGES)
   // =========================================================================
   const GITHUB_NAPI_CONFIG = {
     owner: "LiveOldal",
@@ -948,17 +973,12 @@
   };
   const NAPI_CACHE_KEY = "summary_napi_cache_v1";
 
-  let parsedInput = {
-    alarmsRaw: "",
-    eventsRaw: "",
-    lastModifiedText: ""
-  };
+  let parsedInput = { alarmsRaw: "", eventsRaw: "", lastModifiedText: "" };
   let napiFetchError = "";
 
   function parseNapiTxt(raw) {
     const clean = (raw || "").replace(/\r\n/g, "\n").trim();
     if (!clean) return { alarmsRaw: "", eventsRaw: "", lastModifiedText: "" };
-
     const parts = clean.split("|||").map(s => s.trim());
     return {
       alarmsRaw: parts[0] || "",
@@ -968,38 +988,57 @@
   }
 
   const savedNapi = localStorage.getItem(NAPI_CACHE_KEY);
-  if (savedNapi) {
-    parsedInput = parseNapiTxt(savedNapi);
-  }
+  if (savedNapi) parsedInput = parseNapiTxt(savedNapi);
 
   function cacheBustParam() {
     return `v=${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   }
 
-  async function fetchFreshNapiText() {
+  async function fetchRepoFileFresh({ owner, repo, branch, file }) {
     const cb = cacheBustParam();
-    const { owner, repo, branch, file } = GITHUB_NAPI_CONFIG;
-    const urls = [
-      `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${file}?${cb}`,
-      `https://cdn.jsdelivr.net/gh/${owner}/${repo}@${branch}/${file}?${cb}`,
-      `https://liveoldal.github.io/${repo}/${file}?${cb}`
+    const candidates = [
+      {
+        url: `https://api.github.com/repos/${owner}/${repo}/contents/${file}?ref=${branch}&${cb}`,
+        headers: { "Accept": "application/vnd.github.v3.raw" }
+      },
+      {
+        url: `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${file}?${cb}`,
+        headers: {}
+      },
+      {
+        url: `https://cdn.jsdelivr.net/gh/${owner}/${repo}@${branch}/${file}?${cb}`,
+        headers: {}
+      },
+      {
+        url: `https://liveoldal.github.io/${repo}/${file}?${cb}`,
+        headers: {}
+      }
     ];
 
-    let lastErr = null;
-    for (const url of urls) {
+    const errors = [];
+    for (const c of candidates) {
       try {
-        const res = await fetch(url, { cache: "reload" });
-        if (res.ok) return await res.text();
-        lastErr = new Error(`HTTP ${res.status}`);
+        const res = await fetch(c.url, { cache: "no-store", headers: c.headers });
+        if (res.ok) {
+          const text = await res.text();
+          if (text && text.trim().length > 0) return text;
+          errors.push("üres válasz");
+        } else {
+          errors.push(`HTTP ${res.status}`);
+        }
       } catch (err) {
-        lastErr = err;
+        errors.push(err.message || "hálózat");
       }
     }
-    throw lastErr || new Error("Nem sikerült lekérni a napi.txt fájlt");
+    throw new Error(errors.join(" | ") || "Nem sikerült lekérni");
+  }
+
+  async function fetchFreshNapiText() {
+    return fetchRepoFileFresh(GITHUB_NAPI_CONFIG);
   }
 
   // =========================================================================
-  // 2. SERVICE WORKER ÉS CACHE TÖRLÉSE (NE FOGJA BE A RÉGI VERZIÓT)
+  // 2. SERVICE WORKER ÉS CACHE TÖRLÉSE
   // =========================================================================
   async function purgeStaleWorkersAndCaches() {
     try {
@@ -1017,9 +1056,7 @@
   // =========================================================================
   // 3. ÉJFÉL UTÁNI LOGIKA + ISKOLAI SZÜNETEK + MAI/HOLNAPI
   // =========================================================================
-  function getRealNow() {
-    return new Date();
-  }
+  function getRealNow() { return new Date(); }
 
   const HU_DAYS = ["Vasárnap", "Hétfő", "Kedd", "Szerda", "Csütörtök", "Péntek", "Szombat"];
   const HU_MONTHS = ["jan.", "febr.", "márc.", "ápr.", "máj.", "jún.", "júl.", "aug.", "szept.", "okt.", "nov.", "dec."];
@@ -1050,7 +1087,6 @@
     if (mmdd >= "10-23" && mmdd <= "11-01") return true;
     if (mmdd >= "12-19" || mmdd <= "01-03") return true;
     if (mmdd >= "03-25" && mmdd <= "04-04") return true;
-
     return false;
   }
 
@@ -1062,9 +1098,7 @@
       .map(m => /^(igen|true|yes)$/i.test(m[1]));
     const mondayFirstIdx = (dayIdx + 6) % 7;
 
-    let timeVal = null;
-    let enabledVal = false;
-
+    let timeVal = null, enabledVal = false;
     if (times.length >= 7) {
       timeVal = times[mondayFirstIdx];
       enabledVal = states.length > mondayFirstIdx ? states[mondayFirstIdx] : false;
@@ -1105,7 +1139,6 @@
       treatedAsYesterday.setHours(23, 55, 0, 0);
       return treatedAsYesterday;
     }
-
     return new Date(realNow);
   }
 
@@ -1120,26 +1153,14 @@
     baseDay.setHours(0, 0, 0, 0);
 
     const targetDate = new Date(baseDay);
-    if (viewMode === "tomorrow") {
-      targetDate.setDate(targetDate.getDate() + 1);
-    }
+    if (viewMode === "tomorrow") targetDate.setDate(targetDate.getDate() + 1);
 
     const isActualSunday = baseDay.getDay() === 0;
     const targetDayIndex = targetDate.getDay();
     const targetDayName = HU_DAYS[targetDayIndex];
     const breakActive = isSchoolBreak(targetDate);
 
-    return {
-      realNow,
-      effectiveNow,
-      isTreatedAsYesterday,
-      baseDay,
-      targetDate,
-      isActualSunday,
-      targetDayIndex,
-      targetDayName,
-      breakActive
-    };
+    return { realNow, effectiveNow, isTreatedAsYesterday, baseDay, targetDate, isActualSunday, targetDayIndex, targetDayName, breakActive };
   }
 
   // =========================================================================
@@ -1150,33 +1171,10 @@
     const { timeVal, enabledVal } = extractAlarmForDayIndex(alarmsRaw, ctx.targetDayIndex);
 
     if (noneInWeek) {
-      return {
-        timeStr: "Nincsenek ébresztések",
-        rawTime: "",
-        diffText: "",
-        statusEmoji: "⚪️",
-        statusLabel: "Kikapcsolva",
-        chipClass: "chip-neutral",
-        totalMins: 0,
-        active: false,
-        noneInWeek: true,
-        isPast: false
-      };
+      return { timeStr: "Nincsenek ébresztések", rawTime: "", diffText: "", statusEmoji: "⚪️", statusLabel: "Kikapcsolva", chipClass: "chip-neutral", totalMins: 0, active: false, noneInWeek: true, isPast: false };
     }
-
     if (!timeVal || !enabledVal) {
-      return {
-        timeStr: "nincs",
-        rawTime: timeVal || "",
-        diffText: timeVal ? `${timeVal} (kikapcsolva)` : "Nincs aktív jelzés",
-        statusEmoji: "⚪️",
-        statusLabel: "Kikapcsolva",
-        chipClass: "chip-neutral",
-        totalMins: 0,
-        active: false,
-        noneInWeek: false,
-        isPast: false
-      };
+      return { timeStr: "nincs", rawTime: timeVal || "", diffText: timeVal ? `${timeVal} (kikapcsolva)` : "Nincs aktív jelzés", statusEmoji: "⚪️", statusLabel: "Kikapcsolva", chipClass: "chip-neutral", totalMins: 0, active: false, noneInWeek: false, isPast: false };
     }
 
     const [hh, mm] = timeVal.split(":").map(Number);
@@ -1184,58 +1182,17 @@
     alarmDate.setHours(hh, mm, 0, 0);
 
     const diffMs = alarmDate.getTime() - ctx.realNow.getTime();
-
     if (diffMs < 0) {
       const elapsedMins = Math.floor(Math.abs(diffMs) / 60000);
-      const elapsedH = Math.floor(elapsedMins / 60);
-      const elapsedM = elapsedMins % 60;
-
-      return {
-        timeStr: timeVal,
-        diffText: `${elapsedH} óra ${elapsedM} perc ezelőtt`,
-        statusEmoji: "⏰",
-        statusLabel: "Elmúlt",
-        chipClass: "chip-neutral",
-        totalMins: 0,
-        active: true,
-        noneInWeek: false,
-        isPast: true
-      };
+      return { timeStr: timeVal, diffText: `${Math.floor(elapsedMins / 60)} óra ${elapsedMins % 60} perc ezelőtt`, statusEmoji: "⏰", statusLabel: "Elmúlt", chipClass: "chip-neutral", totalMins: 0, active: true, noneInWeek: false, isPast: true };
     }
 
     const totalMins = Math.floor(diffMs / 60000);
-    const diffH = Math.floor(totalMins / 60);
-    const diffM = totalMins % 60;
+    let statusEmoji = "🔴", statusLabel = "Kevés alvás", chipClass = "chip-red", barColor = "var(--red)";
+    if (totalMins >= 8 * 60) { statusEmoji = "🟢"; statusLabel = "Ideális (8+ óra)"; chipClass = "chip-green"; barColor = "var(--green)"; }
+    else if (totalMins >= 7 * 60) { statusEmoji = "🟡"; statusLabel = "Közepes (7–8 óra)"; chipClass = "chip-yellow"; barColor = "var(--yellow)"; }
 
-    let statusEmoji = "🔴";
-    let statusLabel = "Kevés alvás";
-    let chipClass = "chip-red";
-    let barColor = "var(--red)";
-
-    if (totalMins >= 8 * 60) {
-      statusEmoji = "🟢";
-      statusLabel = "Ideális (8+ óra)";
-      chipClass = "chip-green";
-      barColor = "var(--green)";
-    } else if (totalMins >= 7 * 60) {
-      statusEmoji = "🟡";
-      statusLabel = "Közepes (7–8 óra)";
-      chipClass = "chip-yellow";
-      barColor = "var(--yellow)";
-    }
-
-    return {
-      timeStr: timeVal,
-      diffText: `${diffH} óra ${diffM} perc múlva`,
-      statusEmoji,
-      statusLabel,
-      chipClass,
-      barColor,
-      totalMins,
-      active: true,
-      noneInWeek: false,
-      isPast: false
-    };
+    return { timeStr: timeVal, diffText: `${Math.floor(totalMins / 60)} óra ${totalMins % 60} perc múlva`, statusEmoji, statusLabel, chipClass, barColor, totalMins, active: true, noneInWeek: false, isPast: false };
   }
 
   // =========================================================================
@@ -1244,20 +1201,11 @@
   function parseHuDate(str, defaultYear) {
     if (!str) return null;
     const clean = str.trim();
-
     const monthsMap = {
-      jan: 0, janu: 0, janua: 0,
-      feb: 1, febr: 1, febru: 1,
-      már: 2, márc: 2, mar: 2, marc: 2,
-      ápr: 3, apr: 3, apri: 3,
-      máj: 4, maj: 4, maju: 4,
-      jún: 5, jun: 5, juni: 5,
-      júl: 6, jul: 6, juli: 6,
-      aug: 7, augu: 7,
-      sze: 8, szept: 8, scep: 8,
-      okt: 9, okto: 9,
-      nov: 10, nove: 10,
-      dec: 11, dece: 11
+      jan: 0, janu: 0, janua: 0, feb: 1, febr: 1, febru: 1, már: 2, márc: 2, mar: 2, marc: 2,
+      ápr: 3, apr: 3, apri: 3, máj: 4, maj: 4, maju: 4, jún: 5, jun: 5, juni: 5,
+      júl: 6, jul: 6, juli: 6, aug: 7, augu: 7, sze: 8, szept: 8, scep: 8,
+      okt: 9, okto: 9, nov: 10, nove: 10, dec: 11, dece: 11
     };
 
     function resolveMonth(token) {
@@ -1273,15 +1221,11 @@
     let m = clean.match(/(\d{4})\.?\s+([a-záéíóöőúüű]{3,10})\.?\s*(\d{1,2})\.?(?:\s*,?\s*(\d{1,2})[:.](\d{2}))?/i);
     if (m) {
       const monthIdx = resolveMonth(m[2]);
-      if (monthIdx !== undefined) {
-        return new Date(Number(m[1]), monthIdx, Number(m[3]), Number(m[4] || 0), Number(m[5] || 0));
-      }
+      if (monthIdx !== undefined) return new Date(Number(m[1]), monthIdx, Number(m[3]), Number(m[4] || 0), Number(m[5] || 0));
     }
 
     m = clean.match(/(\d{4})[-.]\s*(\d{1,2})[-.]\s*(\d{1,2})\.?(?:[T\s]+(\d{1,2})[:.](\d{2}))?/);
-    if (m) {
-      return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] || 0), Number(m[5] || 0));
-    }
+    if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] || 0), Number(m[5] || 0));
 
     m = clean.match(/(?:(\d{4})\.?\s*)?([a-záéíóöőúüű]{3,10})\.?\s*(\d{1,2})\.?(?:\s*,?\s*(\d{1,2})[:.](\d{2}))?/i);
     if (m) {
@@ -1298,49 +1242,32 @@
 
   function formatLastModifiedBadge(rawText) {
     const clean = (rawText || "").trim();
-    if (!clean) {
-      return { text: "Módosítva: —", cls: "" };
-    }
+    if (!clean) return { text: "Módosítva: —", cls: "" };
 
     const now = getRealNow();
     const pad = n => String(n).padStart(2, "0");
 
     let modDate = parseHuDate(clean, now.getFullYear());
-
     const timeOnlyMatch = clean.match(/^(\d{1,2})[:.](\d{2})$/);
     if (timeOnlyMatch) {
       modDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Number(timeOnlyMatch[1]), Number(timeOnlyMatch[2]), 0, 0);
     }
 
-    if (!modDate || isNaN(modDate.getTime())) {
-      return { text: `Módosítva: ${clean}`, cls: "" };
-    }
+    if (!modDate || isNaN(modDate.getTime())) return { text: `Módosítva: ${clean}`, cls: "" };
 
     const diffHours = (now.getTime() - modDate.getTime()) / (1000 * 60 * 60);
-
     let cls = "fresh";
-    if (diffHours > 48) {
-      cls = "old";
-    } else if (diffHours > 20) {
-      cls = "stale";
-    }
+    if (diffHours > 48) cls = "old";
+    else if (diffHours > 20) cls = "stale";
 
-    const isToday =
-      modDate.getFullYear() === now.getFullYear() &&
-      modDate.getMonth() === now.getMonth() &&
-      modDate.getDate() === now.getDate();
-
-    const displayVal = isToday
-      ? `${pad(modDate.getHours())}:${pad(modDate.getMinutes())}`
-      : clean;
-
+    const isToday = modDate.getFullYear() === now.getFullYear() && modDate.getMonth() === now.getMonth() && modDate.getDate() === now.getDate();
+    const displayVal = isToday ? `${pad(modDate.getHours())}:${pad(modDate.getMinutes())}` : clean;
     return { text: `Módosítva: ${displayVal}`, cls };
   }
 
   function processEvents(eventsRaw, ctx) {
     if (!eventsRaw || !eventsRaw.trim()) return [];
     const lines = eventsRaw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-
     const parsedDates = lines.map(l => parseHuDate(l, ctx.targetDate.getFullYear()));
     let firstNonDateIdx = parsedDates.findIndex(d => d === null);
     if (firstNonDateIdx === -1) firstNonDateIdx = lines.length;
@@ -1351,24 +1278,15 @@
       const starts = parsedDates.slice(0, count);
       const ends = parsedDates.slice(count, count * 2);
       const titles = lines.slice(count * 2);
-
       for (let i = 0; i < count; i++) {
-        events.push({
-          start: starts[i],
-          end: ends[i] || starts[i],
-          title: titles[i] || "Névtelen esemény"
-        });
+        events.push({ start: starts[i], end: ends[i] || starts[i], title: titles[i] || "Névtelen esemény" });
       }
     } else {
-      for (const line of lines) {
-        events.push({ rawLine: line });
-      }
+      for (const line of lines) events.push({ rawLine: line });
     }
 
-    const dayStart = new Date(ctx.targetDate);
-    dayStart.setHours(0, 0, 0, 0);
-    const dayEnd = new Date(ctx.targetDate);
-    dayEnd.setHours(23, 59, 59, 999);
+    const dayStart = new Date(ctx.targetDate); dayStart.setHours(0, 0, 0, 0);
+    const dayEnd = new Date(ctx.targetDate); dayEnd.setHours(23, 59, 59, 999);
 
     const formatted = [];
     for (const ev of events) {
@@ -1385,43 +1303,24 @@
         continue;
       }
       if (!ev.start) continue;
-      const s = ev.start;
-      const e = ev.end || s;
-
+      const s = ev.start, e = ev.end || s;
       if (e < dayStart || s > dayEnd) continue;
 
       const sDay = new Date(s.getFullYear(), s.getMonth(), s.getDate());
       const eDay = new Date(e.getFullYear(), e.getMonth(), e.getDate());
       const diffDays = Math.round((eDay - sDay) / 86400000);
-
       const pad = n => String(n).padStart(2, "0");
       const sTime = `${pad(s.getHours())}:${pad(s.getMinutes())}`;
       const eTime = `${pad(e.getHours())}:${pad(e.getMinutes())}`;
 
       if (diffDays > 1 || (diffDays === 1 && eTime !== "00:00")) {
-        formatted.push({
-          raw: `Többnapos - ${ev.title}`,
-          badge: "Többnapos",
-          title: ev.title,
-          type: "multi-day"
-        });
+        formatted.push({ raw: `Többnapos - ${ev.title}`, badge: "Többnapos", title: ev.title, type: "multi-day" });
       } else if ((sTime === "00:00" && eTime === "00:00") || (sTime === "00:00" && eTime === "23:59")) {
-        formatted.push({
-          raw: `Egész nap - ${ev.title}`,
-          badge: "Egész nap",
-          title: ev.title,
-          type: "all-day"
-        });
+        formatted.push({ raw: `Egész nap - ${ev.title}`, badge: "Egész nap", title: ev.title, type: "all-day" });
       } else {
-        formatted.push({
-          raw: `${sTime} - ${eTime} ${ev.title}`,
-          badge: `${sTime} – ${eTime}`,
-          title: ev.title,
-          type: "timed"
-        });
+        formatted.push({ raw: `${sTime} - ${eTime} ${ev.title}`, badge: `${sTime} – ${eTime}`, title: ev.title, type: "timed" });
       }
     }
-
     return formatted;
   }
 
@@ -1430,17 +1329,17 @@
   // =========================================================================
   function getSchedule(dayIdx) {
     switch (dayIdx) {
-      case 1: return { hasSchool: true, type: "Iskolai nap", count: "6 óra + 2 szalagavató próba", rawCount: "6 óra + 2 szalagavató próba", rawType: "Iskolai" };
-      case 2: return { hasSchool: true, type: "Szakmai nap", count: "8 tanóra", rawCount: "8", rawType: "Szakmai" };
-      case 3: return { hasSchool: true, type: "Online nap", count: "7 tanóra", rawCount: "7", rawType: "Online" };
-      case 4: return { hasSchool: true, type: "Iskolai nap", count: "6 tanóra", rawCount: "6", rawType: "Iskolai" };
-      case 5: return { hasSchool: true, type: "Szakmai nap", count: "7 tanóra", rawCount: "7", rawType: "Szakmai" };
-      default: return { hasSchool: false, type: "Hétvége", count: "0 óra", rawCount: "0", rawType: "" };
+      case 1: return { hasSchool: true, type: "Iskolai nap", count: "6 óra + 2 szalagavató próba" };
+      case 2: return { hasSchool: true, type: "Szakmai nap", count: "8 tanóra" };
+      case 3: return { hasSchool: true, type: "Online nap", count: "7 tanóra" };
+      case 4: return { hasSchool: true, type: "Iskolai nap", count: "6 tanóra" };
+      case 5: return { hasSchool: true, type: "Szakmai nap", count: "7 tanóra" };
+      default: return { hasSchool: false, type: "Hétvége", count: "0 óra" };
     }
   }
 
   // =========================================================================
-  // 7. GYM LOGIKA - FRISS GITHUB REPO LEKÉRÉS
+  // 7. GYM LOGIKA
   // =========================================================================
   const GITHUB_GYM_CONFIG = {
     owner: "LiveOldal",
@@ -1450,51 +1349,25 @@
   };
 
   async function fetchFreshGymText() {
-    const cb = cacheBustParam();
-    const { owner, repo, branch, file } = GITHUB_GYM_CONFIG;
-    const urls = [
-      `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${file}?${cb}`,
-      `https://cdn.jsdelivr.net/gh/${owner}/${repo}@${branch}/${file}?${cb}`,
-      `https://liveoldal.github.io/${repo}/${file}?${cb}`
-    ];
-
-    let lastErr = null;
-    for (const url of urls) {
-      try {
-        const res = await fetch(url, { cache: "reload" });
-        if (res.ok) return await res.text();
-        lastErr = new Error(`HTTP ${res.status}`);
-      } catch (err) {
-        lastErr = err;
-      }
-    }
-
-    throw lastErr || new Error("Nem sikerült lekérni az adatokat");
+    return fetchRepoFileFresh(GITHUB_GYM_CONFIG);
   }
 
   function processGym(gymRaw, ctx, fetchError = "") {
     const lines = (gymRaw || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     let startIdx = 0;
     for (let i = lines.length - 1; i >= 0; i--) {
-      if (/új\s*hét|uj\s*het/i.test(lines[i])) {
-        startIdx = i + 1;
-        break;
-      }
+      if (/új\s*hét|uj\s*het/i.test(lines[i])) { startIdx = i + 1; break; }
     }
     const recentLines = lines.slice(startIdx);
 
     const todayMonIdx = (ctx.baseDay.getDay() + 6) % 7;
     const targetMonIdx = (ctx.targetDate.getDay() + 6) % 7;
-
     const mondayOfWeek = new Date(ctx.baseDay);
     mondayOfWeek.setDate(ctx.baseDay.getDate() - todayMonIdx);
     mondayOfWeek.setHours(0, 0, 0, 0);
 
     const weekSlots = Array(7).fill(null);
-
-    const hasDates = recentLines.some(l =>
-      /\d{4}[-.]\s*\d{1,2}[-.]\s*\d{1,2}|\d{4}\.?\s*[a-záéíóöőúüű]{3,10}\.?\s*\d{1,2}|hétfő|kedd|szerda|csütörtök|péntek|szombat|vasárnap/i.test(l)
-    );
+    const hasDates = recentLines.some(l => /\d{4}[-.]\s*\d{1,2}[-.]\s*\d{1,2}|\d{4}\.?\s*[a-záéíóöőúüű]{3,10}\.?\s*\d{1,2}|hétfő|kedd|szerda|csütörtök|péntek|szombat|vasárnap/i.test(l));
 
     if (hasDates) {
       for (const line of recentLines) {
@@ -1509,15 +1382,11 @@
         if (d) {
           const dZero = new Date(d.getFullYear(), d.getMonth(), d.getDate());
           const diff = Math.round((dZero - mondayOfWeek) / 86400000);
-          if (diff >= 0 && diff <= 6) {
-            weekSlots[diff] = type === "rest" ? null : type;
-          }
+          if (diff >= 0 && diff <= 6) weekSlots[diff] = type === "rest" ? null : type;
         } else {
           const dayNames = ["hétfő", "kedd", "szerda", "csütörtök", "péntek", "szombat", "vasárnap"];
           const foundDay = dayNames.findIndex(dn => lower.includes(dn));
-          if (foundDay !== -1) {
-            weekSlots[foundDay] = type === "rest" ? null : type;
-          }
+          if (foundDay !== -1) weekSlots[foundDay] = type === "rest" ? null : type;
         }
       }
     } else {
@@ -1533,9 +1402,7 @@
       });
     }
 
-    let pushDone = 0, pullDone = 0, legDone = 0;
-    let lastPushIdx = -1, lastPullIdx = -1;
-
+    let pushDone = 0, pullDone = 0, legDone = 0, lastPushIdx = -1, lastPullIdx = -1;
     for (let i = 0; i <= todayMonIdx; i++) {
       if (weekSlots[i] === "push") { pushDone++; lastPushIdx = i; }
       if (weekSlots[i] === "pull") { pullDone++; lastPullIdx = i; }
@@ -1545,119 +1412,57 @@
     const totalDone = pushDone + pullDone + legDone;
     const pushNeeded = Math.max(0, 2 - pushDone);
     const pullNeeded = Math.max(0, 2 - pullDone);
-
     const SHORT_DAYS = ["H", "K", "Sze", "Cs", "P", "Szo", "V"];
     const dayCards = [];
-
-    const isSameWeekTarget =
-      ctx.targetDate >= mondayOfWeek &&
-      ctx.targetDate < new Date(mondayOfWeek.getFullYear(), mondayOfWeek.getMonth(), mondayOfWeek.getDate() + 7);
+    const isSameWeekTarget = ctx.targetDate >= mondayOfWeek && ctx.targetDate < new Date(mondayOfWeek.getFullYear(), mondayOfWeek.getMonth(), mondayOfWeek.getDate() + 7);
 
     for (let i = 0; i < 7; i++) {
       const cellDate = new Date(mondayOfWeek);
       cellDate.setDate(mondayOfWeek.getDate() + i);
       const dayNumber = cellDate.getDate();
-
       const slotType = weekSlots[i];
       const isPast = i < todayMonIdx;
       const isTodayAnchor = i === todayMonIdx;
       const isTargetDay = isSameWeekTarget && i === targetMonIdx;
 
       let highlightCls = "";
-      if (viewMode === "today") {
-        if (isTodayAnchor) highlightCls = "anchor-today";
-      } else {
-        if (isTodayAnchor) highlightCls = "anchor-today";
-        else if (isTargetDay) highlightCls = "target-tomorrow";
-      }
+      if (viewMode === "today") { if (isTodayAnchor) highlightCls = "anchor-today"; }
+      else { if (isTodayAnchor) highlightCls = "anchor-today"; else if (isTargetDay) highlightCls = "target-tomorrow"; }
 
-      if (slotType) {
-        dayCards.push({
-          label: SHORT_DAYS[i],
-          circleContent: "✓",
-          subLabel: slotType.toUpperCase(),
-          cls: `done ${highlightCls}`.trim()
-        });
-      } else if (isPast) {
-        dayCards.push({
-          label: SHORT_DAYS[i],
-          circleContent: "—",
-          subLabel: "",
-          cls: highlightCls
-        });
-      } else {
-        dayCards.push({
-          label: SHORT_DAYS[i],
-          circleContent: String(dayNumber),
-          subLabel: "",
-          cls: highlightCls
-        });
-      }
+      if (slotType) dayCards.push({ label: SHORT_DAYS[i], circleContent: "✓", subLabel: slotType.toUpperCase(), cls: `done ${highlightCls}`.trim() });
+      else if (isPast) dayCards.push({ label: SHORT_DAYS[i], circleContent: "—", subLabel: "", cls: highlightCls });
+      else dayCards.push({ label: SHORT_DAYS[i], circleContent: String(dayNumber), subLabel: "", cls: highlightCls });
     }
 
     const isWeekSuccess = (pushDone >= 2 && pullDone >= 2);
     const mandatoryRemaining = pushNeeded + pullNeeded;
-
     const todaySlot = weekSlots[todayMonIdx];
-    const todayWorkoutLabel = todaySlot
-      ? `${todaySlot.charAt(0).toUpperCase() + todaySlot.slice(1)} day`
-      : "Még nincs rögzítve";
-
+    const todayWorkoutLabel = todaySlot ? `${todaySlot.charAt(0).toUpperCase() + todaySlot.slice(1)} day` : "Még nincs rögzítve";
     const dependsOnSundayToday = ctx.isActualSunday && !todaySlot && mandatoryRemaining === 1;
-    const sundayNeededWorkout = dependsOnSundayToday
-      ? (pushNeeded === 1 ? "Push" : "Pull")
-      : null;
+    const sundayNeededWorkout = dependsOnSundayToday ? (pushNeeded === 1 ? "Push" : "Pull") : null;
 
     let recommendation = "Rest";
     const remainingDaysInWeek = 6 - todayMonIdx;
-
     const todayWorkout = weekSlots[todayMonIdx];
     const yesterdayWorkout = todayMonIdx > 0 ? weekSlots[todayMonIdx - 1] : null;
     const twoConsecutiveWorkouts = Boolean(todayWorkout && yesterdayWorkout);
 
-    if (totalDone >= 5 && pushNeeded === 0 && pullNeeded === 0) {
-      recommendation = "Rest";
-    } else if (twoConsecutiveWorkouts && remainingDaysInWeek > mandatoryRemaining) {
-      recommendation = "Rest";
-    } else {
+    if (totalDone >= 5 && pushNeeded === 0 && pullNeeded === 0) recommendation = "Rest";
+    else if (twoConsecutiveWorkouts && remainingDaysInWeek > mandatoryRemaining) recommendation = "Rest";
+    else {
       const candidates = [];
-      if (pushNeeded > 0 && todayWorkout !== "push") {
-        candidates.push({ type: "Push", lastIdx: lastPushIdx });
-      }
-      if (pullNeeded > 0 && todayWorkout !== "pull") {
-        candidates.push({ type: "Pull", lastIdx: lastPullIdx });
-      }
-
-      if (candidates.length > 0) {
-        candidates.sort((a, b) => a.lastIdx - b.lastIdx);
-        recommendation = candidates[0].type;
-      } else if (legDone === 0 && todayWorkout !== "leg" && !twoConsecutiveWorkouts) {
-        recommendation = "Leg";
-      } else {
-        recommendation = "Rest";
-      }
+      if (pushNeeded > 0 && todayWorkout !== "push") candidates.push({ type: "Push", lastIdx: lastPushIdx });
+      if (pullNeeded > 0 && todayWorkout !== "pull") candidates.push({ type: "Pull", lastIdx: lastPullIdx });
+      if (candidates.length > 0) { candidates.sort((a, b) => a.lastIdx - b.lastIdx); recommendation = candidates[0].type; }
+      else if (legDone === 0 && todayWorkout !== "leg" && !twoConsecutiveWorkouts) recommendation = "Leg";
+      else recommendation = "Rest";
     }
 
-    return {
-      pushDone, pushNeeded,
-      pullDone, pullNeeded,
-      legDone,
-      totalDone,
-      mandatoryRemaining,
-      remainingDaysInWeek,
-      dayCards,
-      todaySlot,
-      todayWorkoutLabel,
-      recommendation,
-      isWeekSuccess,
-      dependsOnSundayToday,
-      sundayNeededWorkout,
-      fetchError
-    };
+    return { pushDone, pushNeeded, pullDone, pullNeeded, legDone, totalDone, mandatoryRemaining, remainingDaysInWeek, dayCards, todaySlot, todayWorkoutLabel, recommendation, isWeekSuccess, dependsOnSundayToday, sundayNeededWorkout, fetchError };
   }
 
   // =========================================================================
-  // 8–10. HELY, IDŐJÁRÁS, GYM ÉS MINDIG FRISS ÚJRATÖLTÉS
+  // 8–10. HELY, IDŐJÁRÁS, GYM ÉS FRISSÍTÉS
   // =========================================================================
   const WEATHER_CACHE_KEY = "summary_weather_cache_v1";
   const GYM_CACHE_KEY = "summary_gym_cache_v1";
@@ -1671,43 +1476,32 @@
   function getCurrentLocationFast() {
     const fallback = cachedLocation || { lat: 47.4979, lon: 19.0402, isFallback: true };
     if (!("geolocation" in navigator)) return Promise.resolve(fallback);
-
     return new Promise(resolve => {
       let settled = false;
-      const timer = setTimeout(() => {
-        if (!settled) { settled = true; resolve(fallback); }
-      }, 2500);
-
+      const timer = setTimeout(() => { if (!settled) { settled = true; resolve(fallback); } }, 2500);
       navigator.geolocation.getCurrentPosition(
         pos => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
+          if (settled) return; settled = true; clearTimeout(timer);
           const loc = { lat: pos.coords.latitude, lon: pos.coords.longitude, isFallback: false };
           cachedLocation = loc;
           localStorage.setItem("last_known_location", JSON.stringify({ lat: loc.lat, lon: loc.lon }));
           resolve(loc);
         },
-        () => {
-          if (!settled) { settled = true; clearTimeout(timer); resolve(fallback); }
-        },
+        () => { if (!settled) { settled = true; clearTimeout(timer); resolve(fallback); } },
         { enableHighAccuracy: false, timeout: 2400, maximumAge: 0 }
       );
     });
   }
 
   function getWeatherCacheKey(loc, ctx) {
-    const d = toIsoDateOnly(ctx.targetDate);
-    return `${loc.lat.toFixed(2)},${loc.lon.toFixed(2)}_${d}`;
+    return `${loc.lat.toFixed(2)},${loc.lon.toFixed(2)}_${toIsoDateOnly(ctx.targetDate)}`;
   }
 
   function readPersistedWeather(key) {
     try {
       const all = JSON.parse(localStorage.getItem(WEATHER_CACHE_KEY) || "{}");
-      const entry = all[key];
-      if (entry) return entry.data;
-    } catch (e) {}
-    return null;
+      return all[key]?.data || null;
+    } catch (e) { return null; }
   }
 
   function writePersistedWeather(key, data) {
@@ -1720,36 +1514,24 @@
 
   async function fetchWeather(loc, ctx) {
     const key = getWeatherCacheKey(loc, ctx);
-    const yyyy = ctx.targetDate.getFullYear();
-    const mm = String(ctx.targetDate.getMonth() + 1).padStart(2, "0");
-    const dd = String(ctx.targetDate.getDate()).padStart(2, "0");
-    const dateStr = `${yyyy}-${mm}-${dd}`;
+    const dateStr = toIsoDateOnly(ctx.targetDate);
     const locBadge = loc.isFallback ? "📵 Utolsó helyzet" : "📍 Jelenlegi helyzet";
-
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&hourly=temperature_2m,precipitation,snowfall,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_sum,snowfall_sum&timezone=auto&start_date=${dateStr}&end_date=${dateStr}&${cacheBustParam()}`;
 
     try {
-      const res = await fetch(url, { cache: "reload" });
+      const res = await fetch(url, { cache: "no-store" });
       if (!res.ok) throw new Error("Weather API error");
       const data = await res.json();
 
-      const hourlyTimes = data.hourly.time;
-      const hourlyTemps = data.hourly.temperature_2m;
-      const hourlyPrecip = data.hourly.precipitation;
-      const hourlySnow = data.hourly.snowfall;
-
-      let maxTemp = -999, maxTime = "12:00";
-      let minTemp = 999, minTime = "04:00";
-      const precipHours = [];
-      const snowHours = [];
-
-      for (let i = 0; i < hourlyTimes.length; i++) {
-        const t = hourlyTemps[i];
-        const hhmm = hourlyTimes[i].split("T")[1];
+      let maxTemp = -999, maxTime = "12:00", minTemp = 999, minTime = "04:00";
+      const precipHours = [], snowHours = [];
+      for (let i = 0; i < data.hourly.time.length; i++) {
+        const t = data.hourly.temperature_2m[i];
+        const hhmm = data.hourly.time[i].split("T")[1];
         if (t > maxTemp) { maxTemp = t; maxTime = hhmm; }
         if (t < minTemp) { minTemp = t; minTime = hhmm; }
-        if (hourlySnow[i] > 0) snowHours.push(hhmm);
-        else if (hourlyPrecip[i] > 0) precipHours.push(hhmm);
+        if (data.hourly.snowfall[i] > 0) snowHours.push(hhmm);
+        else if (data.hourly.precipitation[i] > 0) precipHours.push(hhmm);
       }
 
       const sunrise = data.daily.sunrise[0].split("T")[1];
@@ -1758,48 +1540,34 @@
       const precipSum = Math.round(data.daily.precipitation_sum[0] || 0);
       const snowSum = Math.round(data.daily.snowfall_sum[0] || 0);
 
-      let emoji = "☀️";
-      let descText = "Napos idő a nap jelentős részében";
-      let warning = "";
-
+      let emoji = "☀️", descText = "Napos idő a nap jelentős részében", warning = "";
       if (snowSum > 0 || (code >= 71 && code <= 77) || code === 85 || code === 86) {
         const range = snowHours.length ? `${snowHours[0]} - ${snowHours[snowHours.length - 1]}` : "nap közben";
-        emoji = "❄️";
-        descText = `Havazás ${range} (${Math.max(1, snowSum)} cm)`;
+        emoji = "❄️"; descText = `Havazás ${range} (${Math.max(1, snowSum)} cm)`;
       } else if (precipSum > 0 || (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95) {
         const range = precipHours.length ? `${precipHours[0]} - ${precipHours[precipHours.length - 1]}` : "nap közben";
-        emoji = "🌧️";
-        descText = `Eső ${range} (${Math.max(1, precipSum)} mm)`;
+        emoji = "🌧️"; descText = `Eső ${range} (${Math.max(1, precipSum)} mm)`;
       } else if ((code >= 1 && code <= 3) || code === 45 || code === 48) {
-        emoji = "🌥️";
-        descText = "Felhős idő a nap jelentős részében";
+        emoji = "🌥️"; descText = "Felhős idő a nap jelentős részében";
       }
 
       if (code >= 95 || Math.round(maxTemp) >= 35 || Math.round(minTemp) <= -10) {
         warning = "⚠️ Figyelmeztetés szélsőséges időjárásra";
       }
 
-      const result = {
-        emoji, descText,
-        maxTemp: Math.round(maxTemp), maxTime,
-        minTemp: Math.round(minTemp), minTime,
-        sunrise, sunset, warning, locLabel: locBadge
-      };
+      const result = { emoji, descText, maxTemp: Math.round(maxTemp), maxTime, minTemp: Math.round(minTemp), minTime, sunrise, sunset, warning, locLabel: locBadge };
       weatherCache.set(key, result);
       writePersistedWeather(key, result);
       return result;
     } catch (err) {
       return weatherCache.get(key) || readPersistedWeather(key) || {
-        emoji: "🌥️", descText: "Időjárás adat nem elérhető",
-        maxTemp: "-", maxTime: "--:--", minTemp: "-", minTime: "--:--",
-        sunrise: "--:--", sunset: "--:--", warning: "", locLabel: locBadge
+        emoji: "🌥️", descText: "Időjárás adat nem elérhető", maxTemp: "-", maxTime: "--:--", minTemp: "-", minTime: "--:--", sunrise: "--:--", sunset: "--:--", warning: "", locLabel: locBadge
       };
     }
   }
 
   function renderGymRing(title, done, target, color, subText) {
-    const radius = 22;
-    const circumference = 2 * Math.PI * radius;
+    const radius = 22, circumference = 2 * Math.PI * radius;
     const offset = circumference * (1 - Math.min(1, done / target));
     return `
       <div class="gym-ring-card">
@@ -1827,10 +1595,8 @@
     const loc = cachedLocation || { lat: 47.4979, lon: 19.0402, isFallback: true };
     const wKey = getWeatherCacheKey(loc, ctx);
 
-    document.getElementById("targetDateBadge").textContent =
-      `${ctx.targetDate.getFullYear()}. ${HU_MONTHS[ctx.targetDate.getMonth()]} ${ctx.targetDate.getDate()}. • ${ctx.targetDayName}`;
-    document.getElementById("pageTitle").textContent =
-      viewMode === "today" ? "Mai összefoglaló" : "Holnapi összefoglaló";
+    document.getElementById("targetDateBadge").textContent = `${ctx.targetDate.getFullYear()}. ${HU_MONTHS[ctx.targetDate.getMonth()]} ${ctx.targetDate.getDate()}. • ${ctx.targetDayName}`;
+    document.getElementById("pageTitle").textContent = viewMode === "today" ? "Mai összefoglaló" : "Holnapi összefoglaló";
 
     const badgeEl = document.getElementById("lastModifiedBadge");
     if (parsedInput.lastModifiedText) {
@@ -1850,10 +1616,7 @@
     const schedule = getSchedule(ctx.targetDayIndex);
     const gym = processGym(cachedGym.text, ctx, cachedGym.error);
     const weather = weatherCache.get(wKey) || readPersistedWeather(wKey) || {
-      emoji: "⏳", descText: "Időjárás frissítése...",
-      maxTemp: "-", maxTime: "--:--", minTemp: "-", minTime: "--:--",
-      sunrise: "--:--", sunset: "--:--", warning: "",
-      locLabel: loc.isFallback ? "📵 Utolsó helyzet" : "📍 Jelenlegi helyzet"
+      emoji: "⏳", descText: "Időjárás frissítése...", maxTemp: "-", maxTime: "--:--", minTemp: "-", minTime: "--:--", sunrise: "--:--", sunset: "--:--", warning: "", locLabel: loc.isFallback ? "📵 Utolsó helyzet" : "📍 Jelenlegi helyzet"
     };
 
     const sleepPct = (alarm.active && !alarm.isPast) ? Math.min(100, Math.round((alarm.totalMins / (9 * 60)) * 100)) : 0;
@@ -1862,24 +1625,13 @@
 
     let gymBottomBanner = "";
     if (showFinalSundayStatus) {
-      gymBottomBanner = `<div class="gym-banner ${gym.isWeekSuccess ? "success" : "incomplete"}">
-        ${gym.isWeekSuccess ? "🟢 Sikeres hét — minden cél teljesítve!" : "🔴 Hiányos hét — elmaradt kötelező edzés"}
-      </div>`;
+      gymBottomBanner = `<div class="gym-banner ${gym.isWeekSuccess ? "success" : "incomplete"}">${gym.isWeekSuccess ? "🟢 Sikeres hét — minden cél teljesítve!" : "🔴 Hiányos hét — elmaradt kötelező edzés"}</div>`;
     } else if (ctx.isActualSunday && viewMode === "today" && gym.dependsOnSundayToday) {
-      gymBottomBanner = `<div class="gym-banner conditional">
-        <div><span class="rec-tag">💡 Vasárnapi edzésajánlat</span><span class="rec-value">Sikeres hét (mai ${gym.sundayNeededWorkout} day-jel együtt)</span></div>
-        <span style="font-size:24px;">🔥</span>
-      </div>`;
+      gymBottomBanner = `<div class="gym-banner conditional"><div><span class="rec-tag">💡 Vasárnapi edzésajánlat</span><span class="rec-value">Sikeres hét (mai ${gym.sundayNeededWorkout} day-jel együtt)</span></div><span style="font-size:24px;">🔥</span></div>`;
     } else if (viewMode === "today") {
-      gymBottomBanner = `<div class="gym-banner recommend">
-        <div><span class="rec-tag">🏋️ Mai edzés</span><span class="rec-value">${gym.todayWorkoutLabel}</span></div>
-        <span style="font-size:24px;">${gym.todaySlot ? "💪" : "⏳"}</span>
-      </div>`;
+      gymBottomBanner = `<div class="gym-banner recommend"><div><span class="rec-tag">🏋️ Mai edzés</span><span class="rec-value">${gym.todayWorkoutLabel}</span></div><span style="font-size:24px;">${gym.todaySlot ? "💪" : "⏳"}</span></div>`;
     } else {
-      gymBottomBanner = `<div class="gym-banner recommend">
-        <div><span class="rec-tag">💡 Holnapi edzésajánlat</span><span class="rec-value">${gym.recommendation} day</span></div>
-        <span style="font-size:24px;">${gym.recommendation === "Rest" ? "🧘‍♂️" : "🔥"}</span>
-      </div>`;
+      gymBottomBanner = `<div class="gym-banner recommend"><div><span class="rec-tag">💡 Holnapi edzésajánlat</span><span class="rec-value">${gym.recommendation} day</span></div><span style="font-size:24px;">${gym.recommendation === "Rest" ? "🧘‍♂️" : "🔥"}</span></div>`;
     }
 
     const gymSummaryParts = [];
@@ -1895,34 +1647,17 @@
 
     const schoolCardHtml = ctx.breakActive ? "" : `
       <section class="card">
-        <div class="card-header">
-          <div class="card-title-group"><div class="icon-badge badge-school">📚</div><span class="card-title">Tanórák</span></div>
-          <span class="status-chip chip-neutral">${ctx.targetDayName}</span>
-        </div>
-        <div class="school-content">
-          <div><div class="school-type">${schedule.type}</div><div class="school-sub">${schedule.hasSchool ? "Órarend szerinti beosztás" : "Nincsenek tanórák"}</div></div>
-          ${schedule.hasSchool ? `<div class="lesson-count-box">${schedule.count}</div>` : ""}
-        </div>
+        <div class="card-header"><div class="card-title-group"><div class="icon-badge badge-school">📚</div><span class="card-title">Tanórák</span></div><span class="status-chip chip-neutral">${ctx.targetDayName}</span></div>
+        <div class="school-content"><div><div class="school-type">${schedule.type}</div><div class="school-sub">${schedule.hasSchool ? "Órarend szerinti beosztás" : "Nincsenek tanórák"}</div></div>${schedule.hasSchool ? `<div class="lesson-count-box">${schedule.count}</div>` : ""}</div>
       </section>
     `;
 
     const alarmCardHtml = alarm.noneInWeek ? `
-      <section class="card">
-        <div class="card-header compact-header">
-          <div class="card-title-group"><div class="icon-badge badge-alarm">⏰</div><span class="card-title">Ébresztés</span></div>
-          <span class="alarm-none-inline">Nincsenek ébresztések</span>
-        </div>
-      </section>
+      <section class="card"><div class="card-header compact-header"><div class="card-title-group"><div class="icon-badge badge-alarm">⏰</div><span class="card-title">Ébresztés</span></div><span class="alarm-none-inline">Nincsenek ébresztések</span></div></section>
     ` : `
       <section class="card">
-        <div class="card-header">
-          <div class="card-title-group"><div class="icon-badge badge-alarm">⏰</div><span class="card-title">Ébresztés</span></div>
-          <span class="status-chip ${alarm.chipClass}">${alarm.statusEmoji} ${alarm.statusLabel}</span>
-        </div>
-        <div class="alarm-hero">
-          <div class="alarm-time ${alarm.active ? "" : "off"}">${alarm.active ? alarm.timeStr : "Nincs beállítva"}</div>
-          ${alarm.diffText ? `<div class="alarm-countdown">${alarm.diffText}</div>` : ""}
-        </div>
+        <div class="card-header"><div class="card-title-group"><div class="icon-badge badge-alarm">⏰</div><span class="card-title">Ébresztés</span></div><span class="status-chip ${alarm.chipClass}">${alarm.statusEmoji} ${alarm.statusLabel}</span></div>
+        <div class="alarm-hero"><div class="alarm-time ${alarm.active ? "" : "off"}">${alarm.active ? alarm.timeStr : "Nincs beállítva"}</div>${alarm.diffText ? `<div class="alarm-countdown">${alarm.diffText}</div>` : ""}</div>
         ${(alarm.active && !alarm.isPast) ? `<div class="sleep-bar-wrap"><div class="sleep-bar-track"><div class="sleep-bar-fill" style="width:${sleepPct}%; background:${alarm.barColor};"></div></div><div class="sleep-bar-labels"><span>0 óra</span><span>7 óra</span><span>8+ óra</span></div></div>` : ""}
       </section>
     `;
@@ -1930,19 +1665,12 @@
     document.getElementById("appContainer").innerHTML = `
       ${alarmCardHtml}
       <section class="card">
-        <div class="card-header">
-          <div class="card-title-group"><div class="icon-badge badge-event">📆</div><span class="card-title">Események</span></div>
-          <span class="status-chip ${events.length > 0 ? "chip-neutral" : "chip-green"}">${events.length} db</span>
-        </div>
-        ${events.length === 0 ? `<div class="empty-state">Szabad nap, nincsenek események</div>`
-          : `<ul class="event-list">${events.map(e => `<li class="event-item ${e.type}"><span class="event-time-badge">${escapeHtml(e.badge)}</span><span class="event-title-text">${escapeHtml(e.title)}</span></li>`).join("")}</ul>`}
+        <div class="card-header"><div class="card-title-group"><div class="icon-badge badge-event">📆</div><span class="card-title">Események</span></div><span class="status-chip ${events.length > 0 ? "chip-neutral" : "chip-green"}">${events.length} db</span></div>
+        ${events.length === 0 ? `<div class="empty-state">Szabad nap, nincsenek események</div>` : `<ul class="event-list">${events.map(e => `<li class="event-item ${e.type}"><span class="event-time-badge">${escapeHtml(e.badge)}</span><span class="event-title-text">${escapeHtml(e.title)}</span></li>`).join("")}</ul>`}
       </section>
       ${schoolCardHtml}
       <section class="card weather-card">
-        <div class="card-header">
-          <div class="card-title-group"><div class="icon-badge badge-weather">🌡️</div><span class="card-title">Időjárás</span></div>
-          <span class="status-chip chip-neutral">${weather.locLabel}</span>
-        </div>
+        <div class="card-header"><div class="card-title-group"><div class="icon-badge badge-weather">🌡️</div><span class="card-title">Időjárás</span></div><span class="status-chip chip-neutral">${weather.locLabel}</span></div>
         <div class="weather-top"><div class="weather-hero-left"><div class="weather-big-emoji">${weather.emoji}</div><div><div class="weather-desc">${weather.descText}</div><div class="weather-loc-sub">Napkelte ${weather.sunrise} • Napnyugta ${weather.sunset}</div></div></div></div>
         <div class="weather-metrics">
           <div class="metric-tile"><div class="metric-label">🔺 Maximum</div><div class="metric-val" style="color:var(--orange)">${weather.maxTemp} ℃</div><div class="metric-time">${weather.maxTime}</div></div>
@@ -1952,10 +1680,7 @@
         ${weather.warning ? `<div class="weather-alert">${weather.warning}</div>` : ""}
       </section>
       <section class="card">
-        <div class="card-header">
-          <div class="card-title-group"><div class="icon-badge badge-gym">🏋️</div><span class="card-title">GYM</span></div>
-          ${gymHeaderChip}
-        </div>
+        <div class="card-header"><div class="card-title-group"><div class="icon-badge badge-gym">🏋️</div><span class="card-title">GYM</span></div>${gymHeaderChip}</div>
         ${showGymRings ? `<div class="gym-rings-grid">${renderGymRing("Push", gym.pushDone, 2, "var(--green)", gym.pushNeeded > 0 ? `${gym.pushNeeded} Szükséges` : "Kész")}${renderGymRing("Pull", gym.pullDone, 2, "var(--accent)", gym.pullNeeded > 0 ? `${gym.pullNeeded} Szükséges` : "Kész")}${renderGymRing("Leg", gym.legDone, 1, "var(--purple)", gym.legDone === 0 ? "Opcionális" : "Kész")}</div>` : ""}
         <div class="week-box">
           <div class="week-box-header"><span>HETI NÉZET</span><span class="week-count-badge">${gym.totalDone} / 5 EDZÉS</span></div>
@@ -1966,22 +1691,24 @@
       </section>
     `;
 
-    const napiSrc = napiFetchError
-      ? `Napi: hiba (${napiFetchError})`
-      : (parsedInput.alarmsRaw || parsedInput.eventsRaw) ? "Napi: GitHub (napi.txt)" : "Napi: üres";
-    const gymSrc = gym.fetchError ? "GYM: hiba" : "GYM: GitHub";
-    const themeLabel = darkMediaQuery.matches ? "Sötét téma" : "Világos téma";
-    const graceNote = ctx.isTreatedAsYesterday ? " • Éjfél utáni tegnapi ablak aktív" : "";
-    const breakNote = ctx.breakActive ? " • Iskolai szünet (tanórák rejtve)" : "";
-    const syncNote = lastSyncTime ? ` • Frissítve: ${lastSyncTime}` : "";
+    const napiSrc = napiFetchError ? `Napi hiba: ${napiFetchError}` : "Napi: OK";
+    const gymSrc = gym.fetchError ? `GYM hiba: ${gym.fetchError}` : "GYM: OK";
+    const themeLabel = darkMediaQuery.matches ? "Sötét" : "Világos";
+    const graceNote = ctx.isTreatedAsYesterday ? " • Tegnapi ablak" : "";
+    const breakNote = ctx.breakActive ? " • Szünet" : "";
+    const syncNote = lastSyncTime ? ` • Sync: ${lastSyncTime}` : "";
     document.getElementById("sourceStatus").textContent = `${napiSrc} • ${gymSrc} • ${themeLabel} • ${weather.locLabel}${graceNote}${breakNote}${syncNote}`;
 
     document.getElementById("tabTodayBtn").onclick = () => { viewMode = "today"; renderView(); refreshRemoteData(true); };
     document.getElementById("tabTomorrowBtn").onclick = () => { viewMode = "tomorrow"; renderView(); refreshRemoteData(true); };
+    document.getElementById("manualReloadBtn").onclick = () => refreshRemoteData(true);
   }
 
   async function refreshRemoteData(forceFiles = true) {
     if (activeRefreshPromise) return activeRefreshPromise;
+
+    const btn = document.getElementById("manualReloadBtn");
+    if (btn) { btn.disabled = true; btn.textContent = "↻ Töltés..."; }
 
     activeRefreshPromise = (async () => {
       try {
@@ -1994,18 +1721,14 @@
               localStorage.setItem(NAPI_CACHE_KEY, text);
               parsedInput = parseNapiTxt(text);
               napiFetchError = "";
-            }).catch(err => {
-              napiFetchError = err.message || "hálózati hiba";
-            })
+            }).catch(err => { napiFetchError = err.message || "hálózati hiba"; })
           : Promise.resolve();
 
         const gymPromise = forceFiles
           ? fetchFreshGymText().then(text => {
               cachedGym = { text, error: "", ts: Date.now() };
               localStorage.setItem(GYM_CACHE_KEY, text);
-            }).catch(err => {
-              cachedGym.error = `GitHub adatok nem érhetők el (${err.message || "hálózati hiba"})`;
-            })
+            }).catch(err => { cachedGym.error = err.message || "hálózati hiba"; })
           : Promise.resolve();
 
         const [loc] = await Promise.all([locPromise, napiPromise, gymPromise]);
@@ -2016,6 +1739,8 @@
         renderView();
       } finally {
         activeRefreshPromise = null;
+        const b = document.getElementById("manualReloadBtn");
+        if (b) { b.disabled = false; b.textContent = "↻ Frissítés"; }
       }
     })();
 
@@ -2026,27 +1751,13 @@
     return str.replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
   }
 
-  // Mindig friss adatbetöltés indításkor, fókuszváltáskor, PWA visszatéréskor és óránként
   renderView();
   refreshRemoteData(true);
 
-  window.addEventListener("pageshow", () => {
-    refreshRemoteData(true);
-  });
-
-  window.addEventListener("focus", () => {
-    refreshRemoteData(true);
-  });
-
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") {
-      refreshRemoteData(true);
-    }
-  });
-
-  setInterval(() => {
-    refreshRemoteData(true);
-  }, 60 * 60 * 1000);
+  window.addEventListener("pageshow", () => refreshRemoteData(true));
+  window.addEventListener("focus", () => refreshRemoteData(true));
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshRemoteData(true); });
+  setInterval(() => refreshRemoteData(true), 60 * 60 * 1000);
 })();
 </script>
 </body>
