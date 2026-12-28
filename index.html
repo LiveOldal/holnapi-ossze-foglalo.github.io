@@ -132,8 +132,15 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
       flex-wrap: nowrap;
+    }
+
+    .header-right-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
     }
 
     .date-pill {
@@ -157,13 +164,6 @@
       border-color: rgba(0, 122, 255, 0.2);
     }
 
-    .header-title-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
     h1 {
       font-size: 28px;
       font-weight: 800;
@@ -172,24 +172,43 @@
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       line-height: 1.15;
+      white-space: nowrap;
     }
 
     .reload-btn {
+      width: 28px;
+      height: 28px;
       border: 1px solid var(--card-border);
       background: var(--card);
       color: var(--text);
       font-family: inherit;
-      font-size: 12px;
+      font-size: 15px;
       font-weight: 700;
-      padding: 7px 12px;
-      border-radius: 12px;
+      border-radius: 999px;
       cursor: pointer;
-      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       flex-shrink: 0;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    .reload-btn:active {
+      transform: scale(0.92);
     }
 
     .reload-btn:disabled {
-      opacity: 0.6;
+      opacity: 0.65;
+      cursor: default;
+    }
+
+    .reload-btn.spinning {
+      animation: spinIcon 0.8s linear infinite;
+    }
+
+    @keyframes spinIcon {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
     }
 
     .updated-chip {
@@ -903,12 +922,12 @@
   <header>
     <div class="header-top-row">
       <div class="date-pill" id="targetDateBadge">Betöltés...</div>
-      <div class="updated-chip" id="lastModifiedBadge">Módosítva: —</div>
+      <div class="header-right-group">
+        <div class="updated-chip" id="lastModifiedBadge">Módosítva: —</div>
+        <button class="reload-btn" id="manualReloadBtn" type="button" title="Frissítés" aria-label="Frissítés">↻</button>
+      </div>
     </div>
-    <div class="header-title-row">
-      <h1 id="pageTitle">Napi összefoglaló</h1>
-      <button class="reload-btn" id="manualReloadBtn" type="button">↻ Frissítés</button>
-    </div>
+    <h1 id="pageTitle">Napi összefoglaló</h1>
   </header>
 
   <div class="mode-switcher-bar" role="tablist" aria-label="Nap kiválasztása">
@@ -1708,7 +1727,7 @@
     if (activeRefreshPromise) return activeRefreshPromise;
 
     const btn = document.getElementById("manualReloadBtn");
-    if (btn) { btn.disabled = true; btn.textContent = "↻ Töltés..."; }
+    if (btn) { btn.disabled = true; btn.classList.add("spinning"); }
 
     activeRefreshPromise = (async () => {
       try {
@@ -1740,7 +1759,7 @@
       } finally {
         activeRefreshPromise = null;
         const b = document.getElementById("manualReloadBtn");
-        if (b) { b.disabled = false; b.textContent = "↻ Frissítés"; }
+        if (b) { b.disabled = false; b.classList.remove("spinning"); }
       }
     })();
 
