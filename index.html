@@ -1623,23 +1623,28 @@
     document.getElementById("tabTomorrowBtn").classList.toggle("active", viewMode === "tomorrow");
   }
 
-  function placeHeaderBadge(isFullDate) {
+  function renderHeaderLayout(ctx, isFullDate, modText, modCls) {
     const topRow = document.getElementById("headerTopRow");
     const subRow = document.getElementById("headerSubRow");
-    const rightGroup = document.getElementById("headerRightGroup");
-    const badgeEl = document.getElementById("lastModifiedBadge");
-    const reloadBtn = document.getElementById("manualReloadBtn");
+    const dateText = `${ctx.targetDate.getFullYear()}. ${HU_MONTHS[ctx.targetDate.getMonth()]} ${ctx.targetDate.getDate()}. • ${ctx.targetDayName}`;
 
     if (isFullDate) {
-      if (!topRow.contains(reloadBtn)) topRow.appendChild(reloadBtn);
+      topRow.innerHTML = `
+        <div class="date-pill" id="targetDateBadge">${escapeHtml(dateText)}</div>
+        <button class="reload-btn" id="manualReloadBtn" type="button" title="Frissítés" aria-label="Frissítés">↻</button>
+      `;
       subRow.style.display = "flex";
-      if (!subRow.contains(badgeEl)) subRow.appendChild(badgeEl);
-      rightGroup.style.display = "none";
+      subRow.innerHTML = `<div class="updated-chip ${modCls}" id="lastModifiedBadge">${escapeHtml(modText)}</div>`;
     } else {
       subRow.style.display = "none";
-      rightGroup.style.display = "inline-flex";
-      if (!rightGroup.contains(badgeEl)) rightGroup.prepend(badgeEl);
-      if (!rightGroup.contains(reloadBtn)) rightGroup.appendChild(reloadBtn);
+      subRow.innerHTML = "";
+      topRow.innerHTML = `
+        <div class="date-pill" id="targetDateBadge">${escapeHtml(dateText)}</div>
+        <div class="header-right-group" id="headerRightGroup">
+          <div class="updated-chip ${modCls}" id="lastModifiedBadge">${escapeHtml(modText)}</div>
+          <button class="reload-btn" id="manualReloadBtn" type="button" title="Frissítés" aria-label="Frissítés">↻</button>
+        </div>
+      `;
     }
   }
 
@@ -1649,24 +1654,21 @@
     const loc = cachedLocation || { lat: 47.4979, lon: 19.0402, isFallback: true };
     const wKey = getWeatherCacheKey(loc, ctx);
 
-    document.getElementById("targetDateBadge").textContent = `${ctx.targetDate.getFullYear()}. ${HU_MONTHS[ctx.targetDate.getMonth()]} ${ctx.targetDate.getDate()}. • ${ctx.targetDayName}`;
     document.getElementById("pageTitle").textContent = viewMode === "today" ? "Mai összefoglaló" : "Holnapi összefoglaló";
 
-    const badgeEl = document.getElementById("lastModifiedBadge");
+    let modText = "Módosítva: —";
+    let modCls = "";
     let isFullDate = false;
     if (parsedInput.lastModifiedText) {
       const modInfo = formatLastModifiedBadge(parsedInput.lastModifiedText);
-      badgeEl.textContent = modInfo.text;
-      badgeEl.className = `updated-chip ${modInfo.cls}`.trim();
+      modText = modInfo.text;
+      modCls = modInfo.cls;
       isFullDate = modInfo.isFullDate;
     } else if (napiFetchError) {
-      badgeEl.textContent = `Hiba: ${napiFetchError}`;
-      badgeEl.className = "updated-chip error";
-    } else {
-      badgeEl.textContent = "Módosítva: —";
-      badgeEl.className = "updated-chip";
+      modText = `Hiba: ${napiFetchError}`;
+      modCls = "error";
     }
-    placeHeaderBadge(isFullDate);
+    renderHeaderLayout(ctx, isFullDate, modText, modCls);
 
     const alarm = processAlarm(parsedInput.alarmsRaw, ctx);
     const events = processEvents(parsedInput.eventsRaw, ctx);
