@@ -34,7 +34,6 @@
       --orange: #ff9f0a;
       --red: #ff453a;
       --cyan: #64d2ff;
-      --dnd-color: #bf5af2;
       --radius: 24px;
     }
 
@@ -63,7 +62,6 @@
       --orange: #ff9500;
       --red: #d70015;
       --cyan: #007aff;
-      --dnd-color: #8944ab;
     }
 
     *, *::before, *::after {
@@ -118,7 +116,7 @@
     header {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-end;
       padding: 14px 4px 14px;
       gap: 10px;
     }
@@ -153,48 +151,17 @@
       -webkit-text-fill-color: transparent;
     }
 
-    .header-actions {
-      display: flex;
-      gap: 8px;
-      flex-shrink: 0;
-    }
-
-    .icon-btn {
+    .updated-chip {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
       background: var(--card);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
       border: 1px solid var(--card-border);
-      color: var(--text);
-      border-radius: 14px;
-      width: 40px;
-      height: 40px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      transition: all 0.2s ease;
-    }
-
-    .icon-btn svg {
-      width: 18px;
-      height: 18px;
-      stroke: currentColor;
-      fill: none;
-      stroke-width: 2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-
-    .icon-btn.dnd-btn.dnd-on {
-      background: rgba(191, 90, 242, 0.22);
-      border-color: rgba(191, 90, 242, 0.55);
-      color: var(--dnd-color);
-      box-shadow: 0 0 16px rgba(191, 90, 242, 0.25);
-    }
-
-    .icon-btn:active {
-      transform: scale(0.93);
-      opacity: 0.8;
+      padding: 6px 11px;
+      border-radius: 12px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
     }
 
     .mode-switcher-bar {
@@ -225,36 +192,6 @@
       background: var(--accent);
       color: #ffffff;
       box-shadow: 0 4px 12px rgba(10, 132, 255, 0.3);
-    }
-
-    .dnd-banner {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      background: rgba(191, 90, 242, 0.14);
-      border: 1px solid rgba(191, 90, 242, 0.35);
-      color: var(--dnd-color);
-      border-radius: 16px;
-      padding: 10px 14px;
-      margin-bottom: 14px;
-      font-size: 13px;
-      font-weight: 600;
-    }
-
-    .dnd-banner.visible {
-      display: flex;
-    }
-
-    .dnd-banner button {
-      background: transparent;
-      border: 1px solid currentColor;
-      color: inherit;
-      border-radius: 10px;
-      padding: 4px 10px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
     }
 
     .card {
@@ -897,30 +834,6 @@
       text-align: center;
       margin-top: 16px;
     }
-
-    .toast {
-      position: fixed;
-      bottom: 28px;
-      left: 50%;
-      transform: translateX(-50%) translateY(20px);
-      background: var(--card-solid);
-      border: 1px solid var(--card-border);
-      color: var(--text);
-      padding: 10px 20px;
-      border-radius: 999px;
-      font-size: 14px;
-      font-weight: 600;
-      opacity: 0;
-      pointer-events: none;
-      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
-      z-index: 100;
-    }
-
-    .toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
   </style>
 </head>
 <body>
@@ -930,11 +843,7 @@
       <div class="date-pill" id="targetDateBadge">Betöltés...</div>
       <h1 id="pageTitle">Napi összefoglaló</h1>
     </div>
-    <div class="header-actions">
-      <button class="icon-btn dnd-btn" id="dndBtn" title="Ne zavarjanak (DND)" aria-label="Ne zavarjanak">
-        <svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-      </button>
-    </div>
+    <div class="updated-chip" id="lastModifiedBadge">Módosítva: —</div>
   </header>
 
   <div class="mode-switcher-bar" role="tablist" aria-label="Nap kiválasztása">
@@ -942,15 +851,9 @@
     <button class="mode-tab-btn active" id="tabTomorrowBtn" role="tab">Holnapi nap</button>
   </div>
 
-  <div class="dnd-banner" id="dndBanner">
-    <span id="dndBannerText">🔕 Ne zavarjanak (DND) mód bekapcsolva</span>
-    <button id="disableDndBtn">Kikapcsol</button>
-  </div>
-
   <main id="appContainer"></main>
 
   <div class="status-banner" id="sourceStatus"></div>
-  <div class="toast" id="toast">Frissítve!</div>
 
 <script>
 (() => {
@@ -971,157 +874,63 @@
   darkMediaQuery.addEventListener("change", e => applyDeviceTheme(e.matches));
 
   // =========================================================================
-  // 1. URL PARAMÉTEREK BEOLVASÁSA (?data=..., ?dnd=...) - GYM NÉLKÜL
+  // 1. NAPI.TXT BEOLVASÁSA GITHUB REPOBÓL (DND NÉLKÜL)
   // =========================================================================
-  const params = new URLSearchParams(window.location.search);
-  const rawDataParam = params.get("data");
-  let loadedFromUrl = false;
+  const GITHUB_NAPI_CONFIG = {
+    owner: "LiveOldal",
+    repo: "holnapi-ossze-foglalo.github.io",
+    branch: "main",
+    file: "napi.txt"
+  };
+  const NAPI_CACHE_KEY = "summary_napi_cache_v1";
 
   let parsedInput = {
     alarmsRaw: "",
     eventsRaw: "",
-    dndRaw: params.get("dnd") !== null ? params.get("dnd") : null
+    lastModifiedText: ""
   };
+  let napiFetchError = "";
 
-  if (rawDataParam) {
-    loadedFromUrl = true;
-    localStorage.setItem("last_shortcut_data", rawDataParam);
-    parseCombinedData(rawDataParam, parsedInput);
-  } else if (params.get("alarms") || params.get("events")) {
-    loadedFromUrl = true;
-    parsedInput.alarmsRaw = params.get("alarms") || "";
-    parsedInput.eventsRaw = params.get("events") || "";
-    localStorage.setItem("last_shortcut_params", JSON.stringify(parsedInput));
-  } else {
-    const savedData = localStorage.getItem("last_shortcut_data");
-    const savedParams = localStorage.getItem("last_shortcut_params");
-    if (savedData) {
-      parseCombinedData(savedData, parsedInput);
-    } else if (savedParams) {
-      const savedObj = JSON.parse(savedParams);
-      parsedInput.alarmsRaw = savedObj.alarmsRaw || "";
-      parsedInput.eventsRaw = savedObj.eventsRaw || "";
-    }
-  }
+  function parseNapiTxt(raw) {
+    const clean = (raw || "").replace(/\r\n/g, "\n").trim();
+    if (!clean) return { alarmsRaw: "", eventsRaw: "", lastModifiedText: "" };
 
-  function parseCombinedData(raw, target) {
-    const trimmed = raw.trim();
-    if (trimmed.startsWith("{")) {
-      try {
-        const obj = JSON.parse(trimmed);
-        target.alarmsRaw = obj.alarms || obj.jelz || obj.ebresztes || "";
-        target.eventsRaw = obj.events || obj.napt || obj.naptar || "";
-        if (target.dndRaw === null && obj.dnd !== undefined) target.dndRaw = String(obj.dnd);
-        return;
-      } catch (e) {}
-    }
-
-    if (trimmed.includes("|||")) {
-      const parts = trimmed.split("|||").map(s => s.trim());
-      target.alarmsRaw = parts[0] || "";
-      target.eventsRaw = parts[1] || "";
-      if (target.dndRaw === null && parts.length >= 3) {
-        target.dndRaw = parts[2];
-      }
-      return;
-    }
-
-    if (trimmed.includes("---")) {
-      const alarmMatch = trimmed.match(/---ALARMS?---\s*([\s\S]*?)(?=---[A-Z]+---|$)/i);
-      const eventMatch = trimmed.match(/---EVENTS?---\s*([\s\S]*?)(?=---[A-Z]+---|$)/i);
-      const dndMatch = trimmed.match(/---DND---\s*([\s\S]*?)(?=---[A-Z]+---|$)/i);
-      if (alarmMatch) target.alarmsRaw = alarmMatch[1].trim();
-      if (eventMatch) target.eventsRaw = eventMatch[1].trim();
-      if (target.dndRaw === null && dndMatch) target.dndRaw = dndMatch[1].trim();
-      return;
-    }
-
-    const aSec = trimmed.match(/1\.\s*Ébresztés:\s*([\s\S]*?)(?=\n\s*(?:Státuszjelek:|2\.\s*Naptár))/i);
-    const eSec = trimmed.match(/2\.\s*Naptáresemények:\s*([\s\S]*?)(?=\n\s*(?:Formátum:|3\.\s*Tanórák))/i);
-    if (aSec) target.alarmsRaw = aSec[1].trim();
-    if (eSec) target.eventsRaw = eSec[1].trim();
-  }
-
-  // =========================================================================
-  // 2. NE ZAVARJANAK (DND) ÁLLAPOT ÉS KAPCSOLÓ GOMB
-  // =========================================================================
-  const SHORTCUT_DND_NAME = "DND Kapcsoló";
-
-  function parseInitialDndState(rawDnd) {
-    if (rawDnd === null || rawDnd === undefined) {
-      return {
-        enabled: localStorage.getItem("summary_dnd_active") === "true",
-        focusName: ""
-      };
-    }
-    const clean = String(rawDnd).trim();
-    const lower = clean.toLowerCase();
-
-    if (
-      clean === "" ||
-      lower === "0" ||
-      lower === "false" ||
-      lower === "nem" ||
-      lower === "no" ||
-      lower === "off" ||
-      lower === "kikapcsolva" ||
-      lower === "nincs" ||
-      lower === "none"
-    ) {
-      return { enabled: false, focusName: "" };
-    }
-
-    const isGenericBool = /^(1|true|igen|yes|on|bekapcsolva)$/i.test(clean);
+    const parts = clean.split("|||").map(s => s.trim());
     return {
-      enabled: true,
-      focusName: isGenericBool ? "" : clean
+      alarmsRaw: parts[0] || "",
+      eventsRaw: parts[1] || "",
+      lastModifiedText: parts.length >= 3 ? parts[parts.length - 1] : ""
     };
   }
 
-  const initialDnd = parseInitialDndState(parsedInput.dndRaw);
-  let dndEnabled = initialDnd.enabled;
-  let activeFocusName = initialDnd.focusName;
-  localStorage.setItem("summary_dnd_active", String(dndEnabled));
+  // Gyorsítótárazott induló állapot, hogy az első render azonnali legyen
+  const savedNapi = localStorage.getItem(NAPI_CACHE_KEY);
+  if (savedNapi) {
+    parsedInput = parseNapiTxt(savedNapi);
+  }
 
-  function syncDndUi() {
-    const btn = document.getElementById("dndBtn");
-    const banner = document.getElementById("dndBanner");
-    const bannerText = document.getElementById("dndBannerText");
-    if (btn) btn.classList.toggle("dnd-on", dndEnabled);
-    if (banner) banner.classList.toggle("visible", dndEnabled);
-    if (bannerText) {
-      bannerText.textContent = activeFocusName
-        ? `🔕 Aktív fókusz: ${activeFocusName}`
-        : `🔕 Ne zavarjanak (DND) mód bekapcsolva`;
+  async function fetchFreshNapiText() {
+    const t = Date.now();
+    const urls = [
+      `https://raw.githubusercontent.com/${GITHUB_NAPI_CONFIG.owner}/${GITHUB_NAPI_CONFIG.repo}/${GITHUB_NAPI_CONFIG.branch}/${GITHUB_NAPI_CONFIG.file}?t=${t}`,
+      `https://liveoldal.github.io/${GITHUB_NAPI_CONFIG.file}?t=${t}`
+    ];
+
+    let lastErr = null;
+    for (const url of urls) {
+      try {
+        const res = await fetch(url, { cache: "no-store" });
+        if (res.ok) return await res.text();
+        lastErr = new Error(`HTTP ${res.status}`);
+      } catch (err) {
+        lastErr = err;
+      }
     }
+    throw lastErr || new Error("Nem sikerült lekérni a napi.txt fájlt");
   }
-
-  function showToast(msg) {
-    const toast = document.getElementById("toast");
-    toast.textContent = msg;
-    toast.classList.add("show");
-    setTimeout(() => toast.classList.remove("show"), 2000);
-  }
-
-  function toggleDnd(forceState) {
-    dndEnabled = typeof forceState === "boolean" ? forceState : !dndEnabled;
-    if (!dndEnabled) activeFocusName = "";
-    localStorage.setItem("summary_dnd_active", String(dndEnabled));
-    syncDndUi();
-
-    if (SHORTCUT_DND_NAME) {
-      window.location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_DND_NAME)}&input=${dndEnabled ? "on" : "off"}`;
-    } else {
-      showToast(dndEnabled ? "Ne zavarjanak bekapcsolva" : "Ne zavarjanak kikapcsolva");
-    }
-  }
-
-  document.getElementById("dndBtn").onclick = () => toggleDnd();
-  document.getElementById("disableDndBtn").onclick = () => toggleDnd(false);
-  syncDndUi();
 
   // =========================================================================
-  // 3. PWA MANIFEST & SERVICE WORKER DINAMIKUS REGISZTRÁCIÓ
+  // 2. PWA MANIFEST & SERVICE WORKER DINAMIKUS REGISZTRÁCIÓ
   // =========================================================================
   const manifest = {
     name: "Napi összefoglaló",
@@ -1155,7 +964,7 @@
   }
 
   // =========================================================================
-  // 4. ÉJFÉL UTÁNI LOGIKA + ISKOLAI SZÜNETEK + MAI/HOLNAPI
+  // 3. ÉJFÉL UTÁNI LOGIKA + ISKOLAI SZÜNETEK + MAI/HOLNAPI
   // =========================================================================
   const realNow = new Date();
   const HU_DAYS = ["Vasárnap", "Hétfő", "Kedd", "Szerda", "Csütörtök", "Péntek", "Szombat"];
@@ -1269,7 +1078,7 @@
   }
 
   // =========================================================================
-  // 5. ÉBRESZTÉS FELDOLGOZÁSA
+  // 4. ÉBRESZTÉS FELDOLGOZÁSA
   // =========================================================================
   function processAlarm(alarmsRaw, ctx) {
     const noneInWeek = !hasAnyEnabledAlarmInWeek(alarmsRaw);
@@ -1365,7 +1174,7 @@
   }
 
   // =========================================================================
-  // 6. DÁTUMPARSING
+  // 5. DÁTUMPARSING
   // =========================================================================
   function parseHuDate(str, defaultYear) {
     if (!str) return null;
@@ -1511,7 +1320,7 @@
   }
 
   // =========================================================================
-  // 7. TANÓRÁK LOGIKA
+  // 6. TANÓRÁK LOGIKA
   // =========================================================================
   function getSchedule(dayIdx) {
     switch (dayIdx) {
@@ -1525,7 +1334,7 @@
   }
 
   // =========================================================================
-  // 8. GYM LOGIKA - FRISS GITHUB REPO LEKÉRÉS (MINDIG LEGFRISSEBB)
+  // 7. GYM LOGIKA - FRISS GITHUB REPO LEKÉRÉS
   // =========================================================================
   const GITHUB_GYM_CONFIG = {
     owner: "LiveOldal",
@@ -1545,9 +1354,7 @@
     for (const url of urls) {
       try {
         const res = await fetch(url, { cache: "no-store" });
-        if (res.ok) {
-          return await res.text();
-        }
+        if (res.ok) return await res.text();
         lastErr = new Error(`HTTP ${res.status}`);
       } catch (err) {
         lastErr = err;
@@ -1741,8 +1548,8 @@
     };
   }
 
-    // =========================================================================
-  // 9–11. GYORSÍTOTT HELY, IDŐJÁRÁS, GYM ÉS AZONNALI NAPVÁLTÁS
+  // =========================================================================
+  // 8–10. GYORSÍTOTT HELY, IDŐJÁRÁS, GYM ÉS AZONNALI NAPVÁLTÁS
   // =========================================================================
   const WEATHER_CACHE_KEY = "summary_weather_cache_v1";
   const GYM_CACHE_KEY = "summary_gym_cache_v1";
@@ -1915,6 +1722,8 @@
       `${ctx.targetDate.getFullYear()}. ${HU_MONTHS[ctx.targetDate.getMonth()]} ${ctx.targetDate.getDate()}. • ${ctx.targetDayName}`;
     document.getElementById("pageTitle").textContent =
       viewMode === "today" ? "Mai összefoglaló" : "Holnapi összefoglaló";
+    document.getElementById("lastModifiedBadge").textContent =
+      parsedInput.lastModifiedText ? `Módosítva: ${parsedInput.lastModifiedText}` : "Módosítva: —";
 
     const alarm = processAlarm(parsedInput.alarmsRaw, ctx);
     const events = processEvents(parsedInput.eventsRaw, ctx);
@@ -2037,23 +1846,36 @@
       </section>
     `;
 
-    const dataSrc = loadedFromUrl ? "Shortcut linkből frissítve" : (rawDataParam || localStorage.getItem("last_shortcut_data") || localStorage.getItem("last_shortcut_params")) ? "Utolsó mentett adatok" : "Várakozás a ?data= linkre";
+    const napiSrc = napiFetchError
+      ? `Napi: hiba (${napiFetchError})`
+      : (parsedInput.alarmsRaw || parsedInput.eventsRaw) ? "Napi: GitHub (napi.txt)" : "Napi: üres";
     const gymSrc = gym.fetchError ? "GYM: hiba" : "GYM: GitHub";
     const themeLabel = darkMediaQuery.matches ? "Sötét téma" : "Világos téma";
     const graceNote = isTreatedAsYesterday ? " • Éjfél utáni tegnapi ablak aktív" : "";
     const breakNote = ctx.breakActive ? " • Iskolai szünet (tanórák rejtve)" : "";
-    document.getElementById("sourceStatus").textContent = `${dataSrc} • ${gymSrc} • ${themeLabel} • ${weather.locLabel}${graceNote}${breakNote}`;
+    document.getElementById("sourceStatus").textContent = `${napiSrc} • ${gymSrc} • ${themeLabel} • ${weather.locLabel}${graceNote}${breakNote}`;
 
     document.getElementById("tabTodayBtn").onclick = () => { viewMode = "today"; renderView(); refreshRemoteData(false); };
     document.getElementById("tabTomorrowBtn").onclick = () => { viewMode = "tomorrow"; renderView(); refreshRemoteData(false); };
   }
 
-  async function refreshRemoteData(forceGym = true) {
+  async function refreshRemoteData(forceFiles = true) {
     if (isRefreshing) return;
     isRefreshing = true;
     const ctx = getTargetContext();
     const locPromise = getCurrentLocationFast();
-    const gymPromise = (forceGym || Date.now() - cachedGym.ts > 60000)
+
+    const napiPromise = forceFiles
+      ? fetchFreshNapiText().then(text => {
+          localStorage.setItem(NAPI_CACHE_KEY, text);
+          parsedInput = parseNapiTxt(text);
+          napiFetchError = "";
+        }).catch(err => {
+          napiFetchError = err.message || "hálózati hiba";
+        })
+      : Promise.resolve();
+
+    const gymPromise = (forceFiles || Date.now() - cachedGym.ts > 60000)
       ? fetchFreshGymText().then(text => {
           cachedGym = { text, error: "", ts: Date.now() };
           localStorage.setItem(GYM_CACHE_KEY, text);
@@ -2062,7 +1884,7 @@
         })
       : Promise.resolve();
 
-    const [loc] = await Promise.all([locPromise, gymPromise]);
+    const [loc] = await Promise.all([locPromise, napiPromise, gymPromise]);
     await fetchWeather(loc, ctx);
     isRefreshing = false;
     renderView();
@@ -2075,7 +1897,6 @@
   renderView();
   refreshRemoteData(true);
 })();
-
 </script>
 </body>
 </html>
