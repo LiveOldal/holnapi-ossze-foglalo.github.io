@@ -114,27 +114,32 @@
     }
 
     header {
+      padding: 14px 4px 14px;
+    }
+
+    .header-top-row {
       display: flex;
       justify-content: space-between;
-      align-items: flex-end;
-      padding: 14px 4px 14px;
-      gap: 10px;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      flex-wrap: nowrap;
     }
 
     .date-pill {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-size: 12px;
-      font-weight: 600;
+      font-size: 11px;
+      font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.04em;
       color: var(--cyan);
       background: rgba(10, 132, 255, 0.12);
       border: 1px solid rgba(10, 132, 255, 0.22);
       padding: 4px 10px;
       border-radius: 999px;
-      margin-bottom: 6px;
+      white-space: nowrap;
     }
 
     body.light-mode .date-pill {
@@ -149,22 +154,38 @@
       background: linear-gradient(180deg, var(--title-grad-top) 0%, var(--title-grad-bottom) 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
+      line-height: 1.15;
     }
 
     .updated-chip {
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 700;
       color: var(--text-secondary);
       background: var(--card);
       border: 1px solid var(--card-border);
-      padding: 6px 11px;
-      border-radius: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
       white-space: nowrap;
       flex-shrink: 0;
       font-variant-numeric: tabular-nums;
+      transition: all 0.2s ease;
     }
 
+    .updated-chip.fresh {
+      background: rgba(48, 209, 88, 0.16);
+      color: var(--green);
+      border-color: rgba(48, 209, 88, 0.35);
+    }
+
+    .updated-chip.stale {
+      background: rgba(255, 214, 10, 0.16);
+      color: var(--yellow);
+      border-color: rgba(255, 214, 10, 0.35);
+    }
+
+    .updated-chip.old,
     .updated-chip.error {
+      background: rgba(255, 69, 58, 0.16);
       color: var(--red);
       border-color: rgba(255, 69, 58, 0.35);
     }
@@ -844,11 +865,11 @@
 <body>
 
   <header>
-    <div>
+    <div class="header-top-row">
       <div class="date-pill" id="targetDateBadge">Betöltés...</div>
-      <h1 id="pageTitle">Napi összefoglaló</h1>
+      <div class="updated-chip" id="lastModifiedBadge">Módosítva: —</div>
     </div>
-    <div class="updated-chip" id="lastModifiedBadge">Módosítva: —</div>
+    <h1 id="pageTitle">Napi összefoglaló</h1>
   </header>
 
   <div class="mode-switcher-bar" role="tablist" aria-label="Nap kiválasztása">
@@ -1180,7 +1201,7 @@
   }
 
   // =========================================================================
-  // 5. DÁTUMPARSING
+  // 5. DÁTUMPARSING ÉS MÓDOSÍTÁS FORMÁZÁS/SZÍNEZÉS
   // =========================================================================
   function parseHuDate(str, defaultYear) {
     if (!str) return null;
@@ -1235,6 +1256,49 @@
 
     const native = new Date(clean);
     return isNaN(native.getTime()) ? null : native;
+  }
+
+  function formatLastModifiedBadge(rawText) {
+    const clean = (rawText || "").trim();
+    if (!clean) {
+      return { text: "Módosítva: —", cls: "" };
+    }
+
+    const now = new Date();
+    const pad = n => String(n).padStart(2, "0");
+
+    // 1. Próbáljuk teljes dátumként értelmezni (pl. "2026. 12. 28. 14:03" vagy "2026. 12. 28.")
+    let modDate = parseHuDate(clean, now.getFullYear());
+
+    // 2. Ha csak időpont van benne (pl. "14:03"), akkor mai napra tesszük
+    const timeOnlyMatch = clean.match(/^(\d{1,2})[:.](\d{2})$/);
+    if (timeOnlyMatch) {
+      modDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Number(timeOnlyMatch[1]), Number(timeOnlyMatch[2]), 0, 0);
+    }
+
+    if (!modDate || isNaN(modDate.getTime())) {
+      return { text: `Módosítva: ${clean}`, cls: "" };
+    }
+
+    const diffHours = (now.getTime() - modDate.getTime()) / (1000 * 60 * 60);
+
+    let cls = "fresh";
+    if (diffHours > 48) {
+      cls = "old";
+    } else if (diffHours > 20) {
+      cls = "stale";
+    }
+
+    const isToday =
+      modDate.getFullYear() === now.getFullYear() &&
+      modDate.getMonth() === now.getMonth() &&
+      modDate.getDate() === now.getDate();
+
+    const displayVal = isToday
+      ? `${pad(modDate.getHours())}:${pad(modDate.getMinutes())}`
+      : clean;
+
+    return { text: `Módosítva: ${displayVal}`, cls };
   }
 
   function processEvents(eventsRaw, ctx) {
@@ -1733,14 +1797,15 @@
 
     const badgeEl = document.getElementById("lastModifiedBadge");
     if (parsedInput.lastModifiedText) {
-      badgeEl.textContent = `Módosítva: ${parsedInput.lastModifiedText}`;
-      badgeEl.classList.remove("error");
+      const modInfo = formatLastModifiedBadge(parsedInput.lastModifiedText);
+      badgeEl.textContent = modInfo.text;
+      badgeEl.className = `updated-chip ${modInfo.cls}`.trim();
     } else if (napiFetchError) {
       badgeEl.textContent = `Hiba: ${napiFetchError}`;
-      badgeEl.classList.add("error");
+      badgeEl.className = "updated-chip error";
     } else {
       badgeEl.textContent = "Módosítva: —";
-      badgeEl.classList.remove("error");
+      badgeEl.className = "updated-chip";
     }
 
     const alarm = processAlarm(parsedInput.alarmsRaw, ctx);
