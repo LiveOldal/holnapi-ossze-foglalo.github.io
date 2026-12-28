@@ -134,6 +134,14 @@
       gap: 8px;
       margin-bottom: 8px;
       flex-wrap: nowrap;
+      min-width: 0;
+    }
+
+    .header-sub-row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 8px;
+      min-width: 0;
     }
 
     .header-right-group {
@@ -141,6 +149,7 @@
       align-items: center;
       gap: 6px;
       flex-shrink: 0;
+      min-width: 0;
     }
 
     .date-pill {
@@ -157,6 +166,7 @@
       padding: 4px 10px;
       border-radius: 999px;
       white-space: nowrap;
+      flex-shrink: 0;
     }
 
     body.light-mode .date-pill {
@@ -220,7 +230,9 @@
       padding: 4px 10px;
       border-radius: 999px;
       white-space: nowrap;
-      flex-shrink: 0;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
       font-variant-numeric: tabular-nums;
       transition: all 0.2s ease;
     }
@@ -920,13 +932,14 @@
 <body>
 
   <header>
-    <div class="header-top-row">
+    <div class="header-top-row" id="headerTopRow">
       <div class="date-pill" id="targetDateBadge">Betöltés...</div>
-      <div class="header-right-group">
+      <div class="header-right-group" id="headerRightGroup">
         <div class="updated-chip" id="lastModifiedBadge">Módosítva: —</div>
         <button class="reload-btn" id="manualReloadBtn" type="button" title="Frissítés" aria-label="Frissítés">↻</button>
       </div>
     </div>
+    <div class="header-sub-row" id="headerSubRow" style="display:none;"></div>
     <h1 id="pageTitle">Napi összefoglaló</h1>
   </header>
 
@@ -1261,7 +1274,7 @@
 
   function formatLastModifiedBadge(rawText) {
     const clean = (rawText || "").trim();
-    if (!clean) return { text: "Módosítva: —", cls: "" };
+    if (!clean) return { text: "Módosítva: —", cls: "", isFullDate: false };
 
     const now = getRealNow();
     const pad = n => String(n).padStart(2, "0");
@@ -1272,7 +1285,9 @@
       modDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Number(timeOnlyMatch[1]), Number(timeOnlyMatch[2]), 0, 0);
     }
 
-    if (!modDate || isNaN(modDate.getTime())) return { text: `Módosítva: ${clean}`, cls: "" };
+    if (!modDate || isNaN(modDate.getTime())) {
+      return { text: `Módosítva: ${clean}`, cls: "", isFullDate: clean.length > 8 };
+    }
 
     const diffHours = (now.getTime() - modDate.getTime()) / (1000 * 60 * 60);
     let cls = "fresh";
@@ -1281,7 +1296,7 @@
 
     const isToday = modDate.getFullYear() === now.getFullYear() && modDate.getMonth() === now.getMonth() && modDate.getDate() === now.getDate();
     const displayVal = isToday ? `${pad(modDate.getHours())}:${pad(modDate.getMinutes())}` : clean;
-    return { text: `Módosítva: ${displayVal}`, cls };
+    return { text: `Módosítva: ${displayVal}`, cls, isFullDate: !isToday };
   }
 
   function processEvents(eventsRaw, ctx) {
@@ -1608,6 +1623,26 @@
     document.getElementById("tabTomorrowBtn").classList.toggle("active", viewMode === "tomorrow");
   }
 
+  function placeHeaderBadge(isFullDate) {
+    const topRow = document.getElementById("headerTopRow");
+    const subRow = document.getElementById("headerSubRow");
+    const rightGroup = document.getElementById("headerRightGroup");
+    const badgeEl = document.getElementById("lastModifiedBadge");
+    const reloadBtn = document.getElementById("manualReloadBtn");
+
+    if (isFullDate) {
+      if (!topRow.contains(reloadBtn)) topRow.appendChild(reloadBtn);
+      subRow.style.display = "flex";
+      if (!subRow.contains(badgeEl)) subRow.appendChild(badgeEl);
+      rightGroup.style.display = "none";
+    } else {
+      subRow.style.display = "none";
+      rightGroup.style.display = "inline-flex";
+      if (!rightGroup.contains(badgeEl)) rightGroup.prepend(badgeEl);
+      if (!rightGroup.contains(reloadBtn)) rightGroup.appendChild(reloadBtn);
+    }
+  }
+
   function renderView() {
     updateSwitcherButtons();
     const ctx = getTargetContext();
@@ -1618,10 +1653,12 @@
     document.getElementById("pageTitle").textContent = viewMode === "today" ? "Mai összefoglaló" : "Holnapi összefoglaló";
 
     const badgeEl = document.getElementById("lastModifiedBadge");
+    let isFullDate = false;
     if (parsedInput.lastModifiedText) {
       const modInfo = formatLastModifiedBadge(parsedInput.lastModifiedText);
       badgeEl.textContent = modInfo.text;
       badgeEl.className = `updated-chip ${modInfo.cls}`.trim();
+      isFullDate = modInfo.isFullDate;
     } else if (napiFetchError) {
       badgeEl.textContent = `Hiba: ${napiFetchError}`;
       badgeEl.className = "updated-chip error";
@@ -1629,6 +1666,7 @@
       badgeEl.textContent = "Módosítva: —";
       badgeEl.className = "updated-chip";
     }
+    placeHeaderBadge(isFullDate);
 
     const alarm = processAlarm(parsedInput.alarmsRaw, ctx);
     const events = processEvents(parsedInput.eventsRaw, ctx);
