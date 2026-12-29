@@ -20,7 +20,6 @@ Nem
 2027. jan. 8. 0:00
 2027. jan. 11. 17:00
 2027. jan. 12. 14:15
-2026. dec. 14. 17:00
 2026. dec. 16. 10:30
 2026. dec. 17. 16:45
 2026. dec. 19. 0:00
@@ -36,7 +35,6 @@ Nem
 2027. jan. 8. 23:59
 2027. jan. 11. 18:05
 2027. jan. 12. 14:30
-2026. dec. 14. 18:05
 2026. dec. 16. 11:00
 2026. dec. 17. 18:00
 2027. jan. 3. 23:59
@@ -52,7 +50,6 @@ keringo pr.
 Adatbazis ppt
 keringo pr.
 f
-keringo pr.
 f
 Bosszuallok
 Téli szünet
@@ -62,4 +59,4 @@ Szenteste
 Karácsony
 Karácsony másnapja
 |||
-2026. 12. 28. 22:00
+2026. 12. 29. 22:00
