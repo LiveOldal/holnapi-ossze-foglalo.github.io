@@ -342,6 +342,7 @@
     .badge-school { background: rgba(99, 102, 241, 0.18); color: var(--indigo); }
     .badge-weather { background: rgba(100, 210, 255, 0.16); color: var(--cyan); }
     .badge-gym { background: rgba(48, 209, 88, 0.16); color: var(--green); }
+    .badge-meal { background: rgba(255, 214, 10, 0.16); color: var(--yellow); }
 
     .card-title {
       font-size: 15px;
@@ -485,6 +486,63 @@
       font-size: 15px;
       font-weight: 600;
       color: var(--text);
+    }
+
+    .meal-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .meal-item {
+      background: var(--subtle-surface);
+      border: 1px solid var(--subtle-border);
+      padding: 12px 14px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .meal-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .meal-emoji {
+      font-size: 17px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .meal-name {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .meal-value {
+      font-size: 14px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .meal-value.ok {
+      color: var(--green);
+    }
+
+    .meal-value.miss {
+      color: var(--red);
     }
 
     .empty-state {
@@ -1496,7 +1554,71 @@
   }
 
   // =========================================================================
-  // 8–10. HELY, IDŐJÁRÁS, GYM ÉS FRISSÍTÉS
+  // 7B. ÉTKEZÉS LOGIKA (MENTES.TXT)
+  // =========================================================================
+  const GITHUB_MEAL_CONFIG = {
+    owner: "LiveOldal",
+    repo: "holnapi-ossze-foglalo.github.io",
+    branch: "main",
+    file: "mentes.txt"
+  };
+  const MEAL_CACHE_KEY = "summary_meal_cache_v1";
+
+  let cachedMeals = { text: localStorage.getItem(MEAL_CACHE_KEY) || "", error: "", ts: 0 };
+
+  async function fetchFreshMealText() {
+    return fetchRepoFileFresh(GITHUB_MEAL_CONFIG);
+  }
+
+  function formatMealName(rawName) {
+    const clean = (rawName || "").trim();
+    const lower = clean.toLowerCase();
+    if (lower === "kal" || lower === "kcal" || lower === "kaloria" || lower === "kalória") {
+      return "Kalória";
+    }
+    return clean.charAt(0).toUpperCase() + clean.slice(1);
+  }
+
+  function processMeals(mealRaw, ctx, fetchError = "") {
+    const targetIso = toIsoDateOnly(ctx.targetDate);
+    const lines = (mealRaw || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const items = [];
+
+    for (const line of lines) {
+      const match = line.match(/^(\d{4}-\d{2}-\d{2})\s*-\s*([^-]+?)\s*-\s*(.+)$/);
+      if (!match) continue;
+      const [, dateStr, rawName, rawVal] = match;
+      if (dateStr !== targetIso) continue;
+
+      const name = formatMealName(rawName);
+      const val = rawVal.trim();
+      let isOk = false;
+
+      const ratioMatch = val.match(/^(-?\d+(?:[.,]\d+)?)\s*\/\s*(-?\d+(?:[.,]\d+)?)$/);
+      if (ratioMatch) {
+        const current = parseFloat(ratioMatch[1].replace(",", "."));
+        const target = parseFloat(ratioMatch[2].replace(",", "."));
+        isOk = current >= target;
+      } else if (/^(igaz|true|igen|yes)$/i.test(val)) {
+        isOk = true;
+      } else {
+        isOk = false;
+      }
+
+      items.push({
+        name,
+        val,
+        isOk,
+        emoji: isOk ? "✅" : "❌"
+      });
+    }
+
+    const doneCount = items.filter(i => i.isOk).length;
+    return { items, doneCount, totalCount: items.length, fetchError };
+  }
+
+  // =========================================================================
+  // 8–10. HELY, IDŐJÁRÁS, GYM, ÉTKEZÉS ÉS FRISSÍTÉS
   // =========================================================================
   const WEATHER_CACHE_KEY = "summary_weather_cache_v1";
   const GYM_CACHE_KEY = "summary_gym_cache_v1";
@@ -1674,6 +1796,7 @@
     const events = processEvents(parsedInput.eventsRaw, ctx);
     const schedule = getSchedule(ctx.targetDayIndex);
     const gym = processGym(cachedGym.text, ctx, cachedGym.error);
+    const meal = processMeals(cachedMeals.text, ctx, cachedMeals.error);
     const weather = weatherCache.get(wKey) || readPersistedWeather(wKey) || {
       emoji: "⏳", descText: "Időjárás frissítése...", maxTemp: "-", maxTime: "--:--", minTemp: "-", minTime: "--:--", sunrise: "--:--", sunset: "--:--", warning: "", locLabel: loc.isFallback ? "📵 Utolsó helyzet" : "📍 Jelenlegi helyzet"
     };
@@ -1703,6 +1826,13 @@
     if (gym.fetchError) gymHeaderChip = `<span class="status-chip chip-red">⚠️ Hiba</span>`;
     else if (gym.isWeekSuccess) gymHeaderChip = `<span class="status-chip chip-green">🟢 ${gymSummaryText}</span>`;
     else if (showFinalSundayStatus && !gym.isWeekSuccess) gymHeaderChip = `<span class="status-chip chip-red">🔴 ${gymSummaryText}</span>`;
+
+    let mealHeaderChip = `<span class="status-chip chip-neutral">Nincs adat</span>`;
+    if (meal.fetchError) mealHeaderChip = `<span class="status-chip chip-red">⚠️ Hiba</span>`;
+    else if (meal.totalCount > 0) {
+      const chipCls = meal.doneCount === meal.totalCount ? "chip-green" : "chip-neutral";
+      mealHeaderChip = `<span class="status-chip ${chipCls}">${meal.doneCount}/${meal.totalCount} kész</span>`;
+    }
 
     const schoolCardHtml = ctx.breakActive ? "" : `
       <section class="card">
@@ -1739,6 +1869,11 @@
         ${weather.warning ? `<div class="weather-alert">${weather.warning}</div>` : ""}
       </section>
       <section class="card">
+        <div class="card-header"><div class="card-title-group"><div class="icon-badge badge-meal">🍽️</div><span class="card-title">Étkezés</span></div>${mealHeaderChip}</div>
+        ${meal.items.length === 0 ? `<div class="empty-state">Nincs rögzített étkezési adat erre a napra</div>` : `<ul class="meal-list">${meal.items.map(item => `<li class="meal-item"><div class="meal-left"><span class="meal-emoji">${item.emoji}</span><span class="meal-name">${escapeHtml(item.name)}</span></div><span class="meal-value ${item.isOk ? "ok" : "miss"}">${escapeHtml(item.val)}</span></li>`).join("")}</ul>`}
+        ${meal.fetchError ? `<div class="gym-error-note">${escapeHtml(meal.fetchError)}</div>` : ""}
+      </section>
+      <section class="card">
         <div class="card-header"><div class="card-title-group"><div class="icon-badge badge-gym">🏋️</div><span class="card-title">GYM</span></div>${gymHeaderChip}</div>
         ${showGymRings ? `<div class="gym-rings-grid">${renderGymRing("Push", gym.pushDone, 2, "var(--green)", gym.pushNeeded > 0 ? `${gym.pushNeeded} Szükséges` : "Kész")}${renderGymRing("Pull", gym.pullDone, 2, "var(--accent)", gym.pullNeeded > 0 ? `${gym.pullNeeded} Szükséges` : "Kész")}${renderGymRing("Leg", gym.legDone, 1, "var(--purple)", gym.legDone === 0 ? "Opcionális" : "Kész")}</div>` : ""}
         <div class="week-box">
@@ -1752,11 +1887,12 @@
 
     const napiSrc = napiFetchError ? `Napi hiba: ${napiFetchError}` : "Napi: OK";
     const gymSrc = gym.fetchError ? `GYM hiba: ${gym.fetchError}` : "GYM: OK";
+    const mealSrc = meal.fetchError ? `Étkezés hiba: ${meal.fetchError}` : "Étkezés: OK";
     const themeLabel = darkMediaQuery.matches ? "Sötét" : "Világos";
     const graceNote = ctx.isTreatedAsYesterday ? " • Tegnapi ablak" : "";
     const breakNote = ctx.breakActive ? " • Szünet" : "";
     const syncNote = lastSyncTime ? ` • Sync: ${lastSyncTime}` : "";
-    document.getElementById("sourceStatus").textContent = `${napiSrc} • ${gymSrc} • ${themeLabel} • ${weather.locLabel}${graceNote}${breakNote}${syncNote}`;
+    document.getElementById("sourceStatus").textContent = `${napiSrc} • ${gymSrc} • ${mealSrc} • ${themeLabel} • ${weather.locLabel}${graceNote}${breakNote}${syncNote}`;
 
     document.getElementById("tabTodayBtn").onclick = () => { viewMode = "today"; renderView(); refreshRemoteData(true); };
     document.getElementById("tabTomorrowBtn").onclick = () => { viewMode = "tomorrow"; renderView(); refreshRemoteData(true); };
@@ -1790,7 +1926,14 @@
             }).catch(err => { cachedGym.error = err.message || "hálózati hiba"; })
           : Promise.resolve();
 
-        const [loc] = await Promise.all([locPromise, napiPromise, gymPromise]);
+        const mealPromise = forceFiles
+          ? fetchFreshMealText().then(text => {
+              cachedMeals = { text, error: "", ts: Date.now() };
+              localStorage.setItem(MEAL_CACHE_KEY, text);
+            }).catch(err => { cachedMeals.error = err.message || "hálózati hiba"; })
+          : Promise.resolve();
+
+        const [loc] = await Promise.all([locPromise, napiPromise, gymPromise, mealPromise]);
         await fetchWeather(loc, ctx);
 
         const now = getRealNow();
