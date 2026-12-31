@@ -1582,17 +1582,48 @@
   function processMeals(mealRaw, ctx, fetchError = "") {
     const targetIso = toIsoDateOnly(ctx.targetDate);
     const lines = (mealRaw || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-    const items = [];
 
+    const byDate = new Map();
     for (const line of lines) {
       const match = line.match(/^(\d{4}-\d{2}-\d{2})\s*-\s*([^-]+?)\s*-\s*(.+)$/);
       if (!match) continue;
       const [, dateStr, rawName, rawVal] = match;
-      if (dateStr !== targetIso) continue;
+      if (!byDate.has(dateStr)) byDate.set(dateStr, []);
+      byDate.get(dateStr).push({ rawName: rawName.trim(), rawVal: rawVal.trim() });
+    }
 
-      const name = formatMealName(rawName);
-      const val = rawVal.trim();
+    let entries = byDate.get(targetIso) || [];
+    let isFallback = false;
+
+    if (entries.length === 0) {
+      isFallback = true;
+      const sortedDates = [...byDate.keys()].sort();
+      const prevDates = sortedDates.filter(d => d < targetIso);
+      const refDate = prevDates.length > 0 ? prevDates[prevDates.length - 1] : (sortedDates.length > 0 ? sortedDates[sortedDates.length - 1] : null);
+
+      if (refDate) {
+        entries = byDate.get(refDate).map(e => {
+          const ratioMatch = e.rawVal.match(/^(-?\d+(?:[.,]\d+)?)\s*\/\s*(-?\d+(?:[.,]\d+)?)$/);
+          if (ratioMatch) {
+            return { rawName: e.rawName, rawVal: `0/${ratioMatch[2]}` };
+          }
+          return { rawName: e.rawName, rawVal: "hamis" };
+        });
+      } else {
+        entries = [
+          { rawName: "protein", rawVal: "0/100" },
+          { rawName: "kal", rawVal: "0/2800" },
+          { rawName: "kreatin", rawVal: "hamis" }
+        ];
+      }
+    }
+
+    const items = [];
+    for (const entry of entries) {
+      const name = formatMealName(entry.rawName);
+      const val = entry.rawVal.trim();
       let isOk = false;
+      let hideValue = name.toLowerCase() === "kreatin";
 
       const ratioMatch = val.match(/^(-?\d+(?:[.,]\d+)?)\s*\/\s*(-?\d+(?:[.,]\d+)?)$/);
       if (ratioMatch) {
@@ -1601,20 +1632,23 @@
         isOk = current >= target;
       } else if (/^(igaz|true|igen|yes)$/i.test(val)) {
         isOk = true;
+        hideValue = true;
       } else {
         isOk = false;
+        hideValue = true;
       }
 
       items.push({
         name,
         val,
+        displayVal: hideValue ? "" : val,
         isOk,
         emoji: isOk ? "✅" : "❌"
       });
     }
 
     const doneCount = items.filter(i => i.isOk).length;
-    return { items, doneCount, totalCount: items.length, fetchError };
+    return { items, doneCount, totalCount: items.length, isFallback, fetchError };
   }
 
   // =========================================================================
@@ -1827,7 +1861,7 @@
     else if (gym.isWeekSuccess) gymHeaderChip = `<span class="status-chip chip-green">🟢 ${gymSummaryText}</span>`;
     else if (showFinalSundayStatus && !gym.isWeekSuccess) gymHeaderChip = `<span class="status-chip chip-red">🔴 ${gymSummaryText}</span>`;
 
-    let mealHeaderChip = `<span class="status-chip chip-neutral">Nincs adat</span>`;
+    let mealHeaderChip = `<span class="status-chip chip-neutral">0/0 kész</span>`;
     if (meal.fetchError) mealHeaderChip = `<span class="status-chip chip-red">⚠️ Hiba</span>`;
     else if (meal.totalCount > 0) {
       const chipCls = meal.doneCount === meal.totalCount ? "chip-green" : "chip-neutral";
@@ -1870,7 +1904,7 @@
       </section>
       <section class="card">
         <div class="card-header"><div class="card-title-group"><div class="icon-badge badge-meal">🍽️</div><span class="card-title">Étkezés</span></div>${mealHeaderChip}</div>
-        ${meal.items.length === 0 ? `<div class="empty-state">Nincs rögzített étkezési adat erre a napra</div>` : `<ul class="meal-list">${meal.items.map(item => `<li class="meal-item"><div class="meal-left"><span class="meal-emoji">${item.emoji}</span><span class="meal-name">${escapeHtml(item.name)}</span></div><span class="meal-value ${item.isOk ? "ok" : "miss"}">${escapeHtml(item.val)}</span></li>`).join("")}</ul>`}
+        <ul class="meal-list">${meal.items.map(item => `<li class="meal-item"><div class="meal-left"><span class="meal-emoji">${item.emoji}</span><span class="meal-name">${escapeHtml(item.name)}</span></div>${item.displayVal ? `<span class="meal-value ${item.isOk ? "ok" : "miss"}">${escapeHtml(item.displayVal)}</span>` : ""}</li>`).join("")}</ul>
         ${meal.fetchError ? `<div class="gym-error-note">${escapeHtml(meal.fetchError)}</div>` : ""}
       </section>
       <section class="card">
