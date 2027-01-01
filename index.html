@@ -1861,11 +1861,10 @@
     else if (gym.isWeekSuccess) gymHeaderChip = `<span class="status-chip chip-green">🟢 ${gymSummaryText}</span>`;
     else if (showFinalSundayStatus && !gym.isWeekSuccess) gymHeaderChip = `<span class="status-chip chip-red">🔴 ${gymSummaryText}</span>`;
 
-    let mealHeaderChip = `<span class="status-chip chip-neutral">0/0 kész</span>`;
+    let mealHeaderChip = `<span class="status-chip chip-red">Sikertelen</span>`;
     if (meal.fetchError) mealHeaderChip = `<span class="status-chip chip-red">⚠️ Hiba</span>`;
-    else if (meal.totalCount > 0) {
-      const chipCls = meal.doneCount === meal.totalCount ? "chip-green" : "chip-neutral";
-      mealHeaderChip = `<span class="status-chip ${chipCls}">${meal.doneCount}/${meal.totalCount} kész</span>`;
+    else if (meal.totalCount > 0 && meal.doneCount === meal.totalCount) {
+      mealHeaderChip = `<span class="status-chip chip-green">Sikeres</span>`;
     }
 
     const schoolCardHtml = ctx.breakActive ? "" : `
