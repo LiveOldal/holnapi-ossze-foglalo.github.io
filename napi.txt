@@ -14,7 +14,6 @@ Nem
 Nem
 Nem
 |||
-2027. jan. 2. 0:00
 2027. jan. 4. 17:00
 2027. jan. 8. 0:00
 2027. jan. 11. 17:00
@@ -28,8 +27,8 @@ Nem
 2026. dec. 26. 0:00
 2026. dec. 31. 0:00
 2027. jan. 1. 0:00
+2027. jan. 2. 0:00
 
-2027. jan. 2. 23:59
 2027. jan. 4. 18:05
 2027. jan. 8. 23:59
 2027. jan. 11. 18:05
@@ -43,8 +42,8 @@ Nem
 2026. dec. 26. 23:59
 2026. dec. 31. 23:59
 2027. jan. 1. 23:59
+2027. jan. 2. 23:59
 
-Aqua park
 keringo pr.
 Adatbazis ppt
 keringo pr.
@@ -58,5 +57,6 @@ Karácsony
 Karácsony másnapja
 Szilveszter
 Újév
+Aqua park
 |||
-2027. 01. 01. 22:00
+2027. 01. 02. 0:23
