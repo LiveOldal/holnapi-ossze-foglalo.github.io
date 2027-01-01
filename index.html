@@ -1892,6 +1892,11 @@
         ${events.length === 0 ? `<div class="empty-state">Szabad nap, nincsenek események</div>` : `<ul class="event-list">${events.map(e => `<li class="event-item ${e.type}"><span class="event-time-badge">${escapeHtml(e.badge)}</span><span class="event-title-text">${escapeHtml(e.title)}</span></li>`).join("")}</ul>`}
       </section>
       ${schoolCardHtml}
+      <section class="card">
+        <div class="card-header"><div class="card-title-group"><div class="icon-badge badge-meal">🍽️</div><span class="card-title">Étkezés</span></div>${mealHeaderChip}</div>
+        <ul class="meal-list">${meal.items.map(item => `<li class="meal-item"><div class="meal-left"><span class="meal-emoji">${item.emoji}</span><span class="meal-name">${escapeHtml(item.name)}</span></div>${item.displayVal ? `<span class="meal-value ${item.isOk ? "ok" : "miss"}">${escapeHtml(item.displayVal)}</span>` : ""}</li>`).join("")}</ul>
+        ${meal.fetchError ? `<div class="gym-error-note">${escapeHtml(meal.fetchError)}</div>` : ""}
+      </section>
       <section class="card weather-card">
         <div class="card-header"><div class="card-title-group"><div class="icon-badge badge-weather">🌡️</div><span class="card-title">Időjárás</span></div><span class="status-chip chip-neutral">${weather.locLabel}</span></div>
         <div class="weather-top"><div class="weather-hero-left"><div class="weather-big-emoji">${weather.emoji}</div><div><div class="weather-desc">${weather.descText}</div><div class="weather-loc-sub">Napkelte ${weather.sunrise} • Napnyugta ${weather.sunset}</div></div></div></div>
@@ -1901,11 +1906,6 @@
           <div class="metric-tile"><div class="metric-label">🌅 Nappal</div><div class="metric-val" style="font-size:13px; padding-top:3px;">${weather.sunrise}</div><div class="metric-time">→ ${weather.sunset}</div></div>
         </div>
         ${weather.warning ? `<div class="weather-alert">${weather.warning}</div>` : ""}
-      </section>
-      <section class="card">
-        <div class="card-header"><div class="card-title-group"><div class="icon-badge badge-meal">🍽️</div><span class="card-title">Étkezés</span></div>${mealHeaderChip}</div>
-        <ul class="meal-list">${meal.items.map(item => `<li class="meal-item"><div class="meal-left"><span class="meal-emoji">${item.emoji}</span><span class="meal-name">${escapeHtml(item.name)}</span></div>${item.displayVal ? `<span class="meal-value ${item.isOk ? "ok" : "miss"}">${escapeHtml(item.displayVal)}</span>` : ""}</li>`).join("")}</ul>
-        ${meal.fetchError ? `<div class="gym-error-note">${escapeHtml(meal.fetchError)}</div>` : ""}
       </section>
       <section class="card">
         <div class="card-header"><div class="card-title-group"><div class="icon-badge badge-gym">🏋️</div><span class="card-title">GYM</span></div>${gymHeaderChip}</div>
