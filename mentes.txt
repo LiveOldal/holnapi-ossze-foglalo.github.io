@@ -9,4 +9,4 @@
 2027-01-01 - kreatin - hamis
 2027-01-02 - protein - 0/100
 2027-01-02 - kal - 0/2800
-2027-01-02 - kreatin - igaz
+2027-01-02 - kreatin - hamis
